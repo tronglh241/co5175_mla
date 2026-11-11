@@ -1,0 +1,36 @@
+line-length = 120
+target-version = "py312"
+
+exclude = [
+    ".git",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    "__pycache__",
+    "checkpoints",
+    "data",
+    "logs",
+]
+
+[lint]
+select = ["E", "F", "W", "Q", "B", "UP", "N", "C4", "I", "PTH", "PLR1702", "PLR0915"]
+ignore = ["E203", "E402", "N812", "Q001", "Q002"]
+preview = true
+
+[lint.isort]
+known-first-party = ["datasets", "handlers", "models", "scripts", "tests"]
+lines-after-imports = 2
+
+[lint.pylint]
+max-nested-blocks = 3
+max-statements = 40
+
+[lint.flake8-quotes]
+inline-quotes = "single"
+multiline-quotes = "single"
+docstring-quotes = "single"
+
+[format]
+quote-style = "single"
+indent-style = "space"
+line-ending = "lf"

@@ -1,0 +1,75 @@
+dataset:
+  pool_size: 45000
+  val_size: 5000
+  fractions: [1, 5, 10, 50, 100]
+
+training:
+  batch_size: 256
+  betas: [0.9, 0.999]
+  eps: 1.0e-8
+  grad_clip: 1.0
+  train_eval_max_samples: 5000
+  lower_fraction_seeds: [0]
+  full_fraction_seeds: [0, 1, 2]
+  full_fraction: 100
+  profile: false
+
+models:
+  baseline_logistic:
+    module: models.logistic
+    name: LogisticRegression
+    regime: baseline
+  resnet34_pretrained:
+    module: models.resnet34
+    name: ResNet34
+    pretrained: true
+    regime: fine_tune
+  vit_s8_pretrained:
+    module: models.vit
+    name: SmallViT
+    patch_size: 8
+    pretrained: true
+    regime: fine_tune
+  resnet34_scratch:
+    module: models.resnet34
+    name: ResNet34
+    pretrained: false
+    regime: scratch
+  vit_s8_scratch:
+    module: models.vit
+    name: SmallViT
+    patch_size: 8
+    pretrained: false
+    regime: scratch
+
+regimes:
+  baseline:
+    resolution: 32
+    normalization: cifar
+    augmentation: none
+    max_epochs: 200
+    lr: 1.0e-3
+    wd: 0.01
+  fine_tune:
+    resolution: 32
+    normalization: imagenet
+    augmentation: standard
+    max_epochs: 200
+    lr: 1.0e-4
+    wd: 0.01
+  scratch:
+    resolution: 32
+    normalization: imagenet
+    augmentation: standard
+    max_epochs: 200
+    lr: 1.0e-3
+    wd: 0.01
+
+paths:
+  data_root: data/
+  logs_root: logs/
+  checkpoints_root: checkpoints/
+  generated_root: configs/generated
+
+stages:
+  enabled: [smoke, main]

@@ -1,0 +1,15 @@
+services:
+  latex:
+    container_name: co5175-latex
+    build:
+      context: .
+      dockerfile: Dockerfile.latex
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    image: co5175-latex
+    pull_policy: build
+    volumes:
+      - .:/workspace
+    stdin_open: true
+    tty: true

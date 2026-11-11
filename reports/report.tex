@@ -1,0 +1,242 @@
+\documentclass[a4paper,12pt]{article}
+
+\usepackage{fontspec}
+\usepackage[vietnamese,provide=*]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[table]{xcolor}
+\usepackage{adjustbox}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{placeins}
+\usepackage[top=2.5cm, bottom=2.0cm, left=3.0cm, right=2.0cm]{geometry}
+\usepackage{setspace}\onehalfspacing
+\usepackage[hidelinks]{hyperref}
+
+\setmainfont{Latin Modern Roman}
+\setsansfont{Latin Modern Sans}
+\setmonofont{Latin Modern Mono}
+
+\begin{document}
+\begin{titlepage}
+    \begin{center}
+        ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH \\
+        TRƯỜNG ĐẠI HỌC BÁCH KHOA \\
+        KHOA KHOA HỌC VÀ KỸ THUẬT MÁY TÍNH
+    \end{center}
+
+    \vspace{1cm}
+
+    \begin{center}
+        \includegraphics[width=3cm]{images/logo.png}
+    \end{center}
+
+    \vspace{1cm}
+
+    \begin{center}
+        \begin{tabular}{c}
+            \multicolumn{1}{c}{\textbf{{\Large HỌC MÁY VÀ ỨNG DỤNG (CO5175)}}} \\
+            ~~                                                                 \\
+            \hline
+            \\ \\
+            \textbf{{\Large Báo cáo Bài tập lớn}}                              \\[0.5em]
+            \textbf{{\huge CNN và Vision Transformer trong}}                   \\
+            \textbf{{\huge Phân loại Hình ảnh}}                                \\
+            \\ \\
+            \hline
+        \end{tabular}
+    \end{center}
+
+    \vspace{1.5cm}
+
+    \begin{table}[h]
+        \begin{tabular}{rrll}
+            \hspace{5.5 cm} & GVHD:      & \multicolumn{2}{l}{PGS.TS.\ Lê Hồng Trang}           \\
+                            &            & \multicolumn{2}{l}{TS.\ Trương Vĩnh Lân}             \\
+                            &            & \multicolumn{2}{l}{TS.\ Nguyễn An Khương}            \\
+                            & Sinh viên: & Lê Hữu Trọng                               & 2470578 \\
+                            &            & Phạm Đức Duy Anh                           & 2470748 \\
+        \end{tabular}
+    \end{table}
+
+    \vspace{1.5cm}
+
+    \begin{center}
+        {\footnotesize THÀNH PHỐ HỒ CHÍ MINH, THÁNG 12/2026}
+    \end{center}
+\end{titlepage}
+\newpage
+\tableofcontents
+\newpage
+\newpage
+\tableofcontents
+\newpage
+
+% ---------------------------------------------------------------
+\section{Giới thiệu}
+\label{sec:intro}
+
+\subsection{Bài toán và động lực}
+\begin{itemize}
+    \item Phát biểu bài toán phân loại ảnh và ứng dụng.
+    \item Vì sao cần so sánh inductive bias của CNN và ViT khi lượng dữ liệu thay đổi.
+\end{itemize}
+
+\subsection{Các hướng tiếp cận hiện có}
+\begin{itemize}
+    \item CNN (ResNet, ConvNeXt) và ViT: ưu và nhược điểm.
+    \item Huấn luyện từ đầu so với fine-tune từ mô hình pretrained (có giám sát và tự giám sát).
+\end{itemize}
+
+\subsection{Câu hỏi nghiên cứu và đóng góp}
+\begin{itemize}
+    \item RQ1: khoảng cách CNN--ViT thay đổi thế nào theo tỉ lệ dữ liệu (scratch và pretrained).
+    \item RQ2: pretraining bù đắp inductive bias đến mức nào.
+    \item RQ3: hai kiến trúc tập trung vào vùng nào của ảnh (Grad-CAM so với attention).
+    \item RQ4: đánh đổi giữa độ chính xác và chi phí tính toán.
+    \item Tóm tắt đóng góp và cấu trúc báo cáo.
+\end{itemize}
+
+% ---------------------------------------------------------------
+\section{Cơ sở lý thuyết}
+\label{sec:methods}
+
+\subsection{Bài toán phân loại ảnh}
+\begin{itemize}
+    \item Ký hiệu, softmax, cross-entropy $\mathcal{L}(\theta)$.
+    \item Logistic (softmax) regression trên pixel đã flatten: mô hình tuyến tính làm baseline.
+    \item Tối ưu hóa bằng AdamW.
+\end{itemize}
+
+\subsection{Mạng nơ-ron tích chập (CNN) và ResNet-34}
+\begin{itemize}
+    \item Phép tích chập, inductive bias (tính cục bộ, bất biến tịnh tiến).
+    \item Khối residual, kiến trúc ResNet-34.
+    \item Điều chỉnh stem cho ảnh $32\times32$ (nêu rõ lựa chọn của nhóm).
+\end{itemize}
+
+\subsection{Vision Transformer (ViT-S/8)}
+\begin{itemize}
+    \item Tách patch, embedding, positional embedding, token CLS.
+    \item Self-attention, số token $N=(H/P)^2$, độ phức tạp theo $N$.
+    \item Xử lý positional embedding khi pretrained ở độ phân giải khác.
+\end{itemize}
+
+\subsection{Chiến lược khởi tạo}
+\begin{itemize}
+    \item Scratch (random), ImageNet có giám sát (ResNet), DINO tự giám sát (ViT).
+    \item Lưu ý confound: khác kiến trúc và khác kiểu pretraining.
+\end{itemize}
+
+\subsection{Phương pháp trực quan hóa}
+\begin{itemize}
+    \item Grad-CAM cho ResNet; attention map / rollout cho ViT.
+\end{itemize}
+
+% ---------------------------------------------------------------
+\section{Dữ liệu và thiết lập thực nghiệm}
+\label{sec:setup}
+
+\subsection{Tập dữ liệu CIFAR-100 và phân tích khám phá (EDA)}
+\begin{itemize}
+    \item Mô tả: 100 lớp, 20 superclass, ảnh $32\times32$, chia 45{,}000 train / 5{,}000 validation, tập test chuẩn.
+    \item EDA: phân phối nhãn, thống kê pixel theo kênh (mean, std), ảnh mẫu theo lớp.
+    \item Số ảnh mỗi lớp ở từng tỉ lệ dữ liệu (1\%, 5\%, 10\%, 50\%, 100\%); cách lấy mẫu stratified, val cố định.
+    \item Tiền xử lý: chuẩn hóa và augmentation.
+\end{itemize}
+
+\subsection{Mô hình}
+\begin{itemize}
+    \item Bảng 5 cấu hình: khởi tạo, số tham số, FLOPs.
+\end{itemize}
+
+\subsection{Cấu hình huấn luyện}
+\begin{itemize}
+    \item Bảng siêu tham số: AdamW, batch 256, tối đa 200 epoch, LR theo nhóm ($10^{-3}$ baseline và scratch, $10^{-4}$ fine-tune), weight decay $0.01$.
+    \item ReduceLROnPlateau (patience 10), early stopping (patience 20), checkpoint theo val accuracy, deterministic.
+\end{itemize}
+
+\subsection{Giao thức đánh giá}
+\begin{itemize}
+    \item Metric; seed: 1 seed cho 1\%, 5\%, 10\%, 50\% và 3 seed cho 100\% (tổng 35 run chính); mean $\pm$ std chỉ ở 100\%.
+    \item Phần cứng, thời gian huấn luyện, số tham số.
+\end{itemize}
+
+% ---------------------------------------------------------------
+\section{Kết quả và thảo luận}
+\label{sec:results}
+
+\subsection{Kết quả chính và learning curve}
+\begin{itemize}
+    \item Bảng accuracy theo mô hình và tỉ lệ dữ liệu; learning curve theo \% dữ liệu (RQ1).
+\end{itemize}
+
+\subsection{Scratch so với pretrained}
+\begin{itemize}
+    \item Mức tăng nhờ pretraining theo tỉ lệ dữ liệu cho từng kiến trúc (RQ2).
+\end{itemize}
+
+\subsection{Trực quan hóa Grad-CAM và attention}
+\begin{itemize}
+    \item Ví dụ dự đoán đúng và sai trên model 100\% dữ liệu; nhận xét khác biệt CNN và ViT (RQ3).
+\end{itemize}
+
+\subsection{Chi phí tính toán}
+\begin{itemize}
+    \item Tham số, FLOPs, thời gian mỗi epoch, throughput suy luận, đối chiếu với accuracy ở 100\% (RQ4).
+\end{itemize}
+
+\subsection{Ảnh hưởng của data augmentation}
+\begin{itemize}
+    \item Tóm tắt ngắn kết luận ablation; chi tiết xem Phụ lục~\ref{app:ablation}.
+\end{itemize}
+
+% ---------------------------------------------------------------
+\section{Kết luận và hạn chế}
+\label{sec:conclusion}
+
+\subsection{Kết luận}
+\begin{itemize}
+    \item Trả lời lần lượt RQ1--RQ4.
+\end{itemize}
+
+\subsection{Hạn chế và hướng phát triển}
+\begin{itemize}
+    \item Chỉ 1 seed ở 1\%, 5\%, 10\%, 50\% nên không có error bar.
+    \item Một dataset, độ phân giải thấp, confound giữa kiểu pretraining và kiến trúc.
+    \item Hướng mở rộng.
+\end{itemize}
+
+% ---------------------------------------------------------------
+\appendix
+
+\section{Ablation: data augmentation}
+\label{app:ablation}
+\begin{itemize}
+    \item Thiết kế: mô hình, tỉ lệ dữ liệu, số seed, các cấu hình augmentation so sánh.
+    \item Kết quả và phân tích.
+\end{itemize}
+
+\section{Bảng phân công và mức độ đóng góp}
+\begin{itemize}
+    \item Công việc và tỉ lệ đóng góp (\%) của từng thành viên.
+\end{itemize}
+
+\section{Khai báo sử dụng công cụ AI}
+\begin{itemize}
+    \item Công cụ nào, dùng cho phần nào.
+\end{itemize}
+
+\section{Khả năng tái lập}
+\begin{itemize}
+    \item Link repo, môi trường (Python, thư viện), hướng dẫn chạy lại, file config, seed.
+\end{itemize}
+
+\newpage
+\addcontentsline{toc}{section}{Tài liệu tham khảo}
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

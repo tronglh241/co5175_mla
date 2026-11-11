@@ -218,3 +218,37 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# LaTeX auxiliary files
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
+
+# Build output
+*.pdf
+*.dvi
+*.xdv
+
+# Bibliography
+*.lof
+*.lot
+*.nav
+*.snm
+*.vrb
+
+# latexmk
+.latexmkrc~
+
+checkpoints/
+data/
+logs/
+
+assignment.txt

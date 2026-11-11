@@ -1,0 +1,329 @@
+seed:
+  module: handlers.seed
+  name: Seed
+  kwargs:
+    seed: {{ seed }}
+    deterministic: true
+
+rng:
+  module: handlers.rng
+  name: RNGState
+
+data:
+  train:
+    module: torch.utils.data
+    name: DataLoader
+    kwargs:
+      dataset:
+        module: datasets.cifar100
+        name: CIFAR100
+        kwargs:
+          root: {{ data_root | yaml_literal }}
+          split: {{ train_split | yaml_literal }}
+          download: true
+          transform: {{ train_transform | yaml_block(12) }}
+          percentage: {{ fraction }}
+          val_fraction: {{ val_fraction }}
+          seed: {{ seed }}
+          max_samples: {{ max_samples if max_samples is not none else 'null' }}
+      shuffle: true
+      num_workers: 2
+      pin_memory: true
+      persistent_workers: true
+      batch_size: {{ batch_size }}
+
+  train_eval:
+    module: torch.utils.data
+    name: DataLoader
+    kwargs:
+      dataset:
+        module: datasets.cifar100
+        name: CIFAR100
+        kwargs:
+          root: {{ data_root | yaml_literal }}
+          split: {{ train_split | yaml_literal }}
+          download: true
+          transform: {{ eval_transform | yaml_block(12) }}
+          percentage: {{ fraction }}
+          val_fraction: {{ val_fraction }}
+          seed: {{ seed }}
+          max_samples: {{ train_eval_max_samples }}
+      shuffle: false
+      num_workers: 2
+      pin_memory: true
+      persistent_workers: true
+      batch_size: {{ batch_size }}
+
+  valid:
+    module: torch.utils.data
+    name: DataLoader
+    kwargs:
+      dataset:
+        module: datasets.cifar100
+        name: CIFAR100
+        kwargs:
+          root: {{ data_root | yaml_literal }}
+          split: {{ valid_split | yaml_literal }}
+          download: true
+          transform: {{ eval_transform | yaml_block(12) }}
+          percentage: {{ fraction }}
+          val_fraction: {{ val_fraction }}
+          seed: {{ seed }}
+          max_samples: {{ max_samples if max_samples is not none else 'null' }}
+      shuffle: false
+      num_workers: 2
+      pin_memory: true
+      persistent_workers: true
+      batch_size: {{ batch_size }}
+
+model:
+  module: {{ model_module }}
+  name: {{ model_name }}
+  kwargs:
+    num_classes: 100
+{% if pretrained is not none %}
+    pretrained: {{ pretrained | lower }}
+{% endif %}
+{% if patch_size %}
+    patch_size: {{ patch_size }}
+{% endif %}
+{% if img_size %}
+    img_size: {{ img_size }}
+{% endif %}
+
+optimizer:
+  module: torch.optim
+  name: AdamW
+  kwargs:
+    params: model.parameters()
+    lr: {{ lr }}
+    weight_decay: {{ wd }}
+    betas: {{ betas }}
+    eps: {{ eps }}
+
+loss_fn:
+  module: flame.loss
+  name: Loss
+  kwargs:
+    loss_fn:
+      module: torch.nn
+      name: CrossEntropyLoss
+
+engine:
+  module: handlers.trainer
+  name: Trainer.factory
+  kwargs:
+    model: model
+    data: data.train
+    optimizer: optimizer
+    loss_fn: loss_fn
+    device: {{ device | yaml_literal }}
+    max_epochs: {{ max_epochs }}
+    max_grad_norm: {{ grad_clip }}
+
+timer:
+  module: ignite.handlers
+  name: Timer
+  kwargs:
+    average: false
+  event: null
+  function: attach
+  akwargs:
+    engine: engine
+    start: Events.EPOCH_STARTED
+    pause: Events.EPOCH_COMPLETED
+
+evaluators:
+  train:
+    module: flame.engine
+    name: Evaluator.factory
+    kwargs:
+      model: model
+      data: data.train_eval
+      device: {{ device | yaml_literal }}
+    event: Events.EPOCH_COMPLETED
+    function: run
+
+  valid:
+    module: flame.engine
+    name: Evaluator.factory
+    kwargs:
+      model: model
+      data: data.valid
+      device: {{ device | yaml_literal }}
+    event: Events.EPOCH_COMPLETED
+    function: run
+
+metrics:
+  module: flame.handlers
+  name: Metrics
+  kwargs:
+    evaluators:
+      - evaluators.train
+      - evaluators.valid
+    metrics:
+      loss:
+        module: ignite.metrics
+        name: Loss
+        kwargs:
+          loss_fn:
+            module: torch.nn
+            name: CrossEntropyLoss
+      accuracy:
+        module: ignite.metrics
+        name: Accuracy
+
+lr_scheduler:
+  module: ignite.handlers.param_scheduler
+  name: ReduceLROnPlateauScheduler
+  kwargs:
+    optimizer: optimizer
+    metric_name: "'loss'"
+    mode: "'min'"
+    factor: 0.1
+    patience: 10
+  engine: evaluators.valid
+  event: Events.EPOCH_COMPLETED
+
+early_stopping:
+  module: flame.handlers
+  name: EarlyStopping
+  kwargs:
+    patience: 20
+    score_name: "'loss'"
+    mode: "'min'"
+    trainer: engine
+    evaluator: evaluators.valid
+  event: Events.EPOCH_COMPLETED
+
+logging:
+  progress_bar:
+    module: flame.handlers
+    name: ProgressBar
+    kwargs:
+      trainer: engine
+      evaluators:
+        train: evaluators.train
+        valid: evaluators.valid
+
+  tensorboard:
+    module: flame.handlers
+    name: Tensorboard
+    kwargs:
+      log_dir: {{ log_dir | yaml_literal }}
+      logger_handlers:
+        - engine: engine
+          event_name: Events.EPOCH_COMPLETED
+          log_handler:
+            module: ignite.contrib.handlers.tensorboard_logger
+            name: OptimizerParamsHandler
+            kwargs:
+              optimizer: optimizer
+
+        - engine: engine
+          event_name: Events.ITERATION_COMPLETED
+          log_handler:
+            module: ignite.contrib.handlers.tensorboard_logger
+            name: OutputHandler
+            kwargs:
+              tag: "'training'"
+              output_transform: "lambda loss: {'loss': loss}"
+
+        - engine: evaluators.train
+          event_name: Events.EPOCH_COMPLETED
+          log_handler:
+            module: ignite.contrib.handlers.tensorboard_logger
+            name: OutputHandler
+            kwargs:
+              tag: "'evaluation/train'"
+              metric_names: "'all'"
+              global_step_transform: global_step_from_engine(engine, Events.EPOCH_COMPLETED)
+
+        - engine: evaluators.valid
+          event_name: Events.EPOCH_COMPLETED
+          log_handler:
+            module: ignite.contrib.handlers.tensorboard_logger
+            name: OutputHandler
+            kwargs:
+              tag: "'evaluation/valid'"
+              metric_names: "'all'"
+              global_step_transform: global_step_from_engine(engine, Events.EPOCH_COMPLETED)
+
+        - engine: engine
+          event_name: Events.EPOCH_COMPLETED
+          log_handler:
+            module: handlers.timer
+            name: TimerScalarHandler
+            kwargs:
+              timer: timer
+              tag: "'training/epoch_time'"
+
+checkpoint:
+  loader:
+    module: handlers.checkpoint
+    name: CheckpointLoader
+    kwargs:
+      path: {{ loader_path | yaml_literal }}
+
+  backup:
+    module: handlers.checkpoint
+    name: BackupCheckpoint
+    kwargs:
+      engine: engine
+      event: Events.EPOCH_COMPLETED
+      modules:
+        - "'rng'"
+        - "'model'"
+        - "'optimizer'"
+        - "'engine'"
+        - "'lr_scheduler'"
+        - "'checkpoint.best'"
+      dirname: {{ dirname | yaml_literal }}
+      n_saved: 1
+      global_step_transform: global_step_from_engine(engine, Events.EPOCH_COMPLETED)
+      loader: checkpoint.loader
+
+  best:
+    module: handlers.checkpoint
+    name: BestCheckpoint
+    kwargs:
+      engine: evaluators.valid
+      event: Events.EPOCH_COMPLETED
+      modules:
+        - "'model'"
+      dirname: {{ dirname | yaml_literal }}
+      score_name: "'accuracy'"
+      mode: "'max'"
+      n_saved: 1
+      global_step_transform: global_step_from_engine(engine, Events.EPOCH_COMPLETED)
+      backup_checkpoint: checkpoint.backup
+
+  config_backup:
+    module: flame.handlers
+    name: ConfigBackup
+    kwargs:
+      backup_checkpoint: checkpoint.backup
+
+{% if profile %}
+profiler:
+  module: handlers.profiler
+  name: Profiler
+  kwargs:
+    log_dir: {{ log_dir | yaml_literal }}
+    wait: 1
+    warmup: 1
+    active: 10
+    repeat: 1
+    record_shapes: true
+    profile_memory: true
+    with_stack: false
+{% endif %}
+
+extralibs:
+  transforms: torchvision.transforms
+  Events:
+    module: ignite.engine
+    name: Events
+  global_step_from_engine:
+    module: ignite.handlers
+    name: global_step_from_engine
