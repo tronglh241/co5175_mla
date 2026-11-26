@@ -16,7 +16,7 @@ if str(ROOT) not in sys.path:
         str(ROOT),
     )
 
-FIRST_PARTY = {'datasets', 'handlers', 'models', 'scripts'}
+FIRST_PARTY = {'datasets', 'engine', 'handlers', 'models', 'scripts'}
 EXCLUDED_DIRS = {
     '.git',
     '.mypy_cache',

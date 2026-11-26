@@ -1,6 +1,8 @@
 import argparse
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, cast
 
 import torch
 from torchvision.utils import save_image
@@ -13,37 +15,83 @@ if str(ROOT) not in sys.path:
         str(ROOT),
     )
 
-from scripts.analysis.utils import load_checkpoint, load_context
+from datasets.cifar100 import CIFAR100
+from scripts.analysis.utils import (
+    get_loader,
+    load_checkpoint,
+    load_context,
+    predict,
+    save_overlay,
+    select_indices,
+    unnormalize,
+    write_manifest,
+)
 
 
-MEAN = torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1)
-STD = torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
+def _record_shape(
+    module_name: str,
+    shapes: dict[str, tuple[int, ...]],
+) -> Callable:
+    def hook(
+        module: torch.nn.Module,
+        inputs: object,
+        output: torch.Tensor,
+    ) -> None:
+        shapes[module_name] = tuple(output.shape)
+
+    return hook
 
 
-def _find_last_conv(model: torch.nn.Module) -> torch.nn.Conv2d:
+def _find_target_layer(
+    model: torch.nn.Module,
+    input_size: tuple[int, int],
+    name: str | None,
+) -> tuple[str, torch.nn.Conv2d]:
     layers = [
-        module
-        for module in model.modules()
-        if isinstance(
-            module,
-            torch.nn.Conv2d,
-        )
+        (module_name, module) for module_name, module in model.named_modules() if isinstance(module, torch.nn.Conv2d)
     ]
+
+    if name is not None:
+        for module_name, module in layers:
+            if module_name == name:
+                return module_name, module
+
+        raise ValueError(f'target layer {name!r} is not a Conv2d module')
 
     if not layers:
         raise RuntimeError('no Conv2d layer found for Grad-CAM')
 
-    return layers[-1]
+    shapes: dict[str, tuple[int, ...]] = {}
+    handles = []
 
+    for module_name, module in layers:
+        handles.append(module.register_forward_hook(_record_shape(module_name, shapes)))
 
-def _unnormalize(image: torch.Tensor) -> torch.Tensor:
-    mean = MEAN.to(image.device)
-    std = STD.to(image.device)
-
-    return (image * std + mean).clamp(
-        0,
+    device = next(model.parameters()).device
+    dummy = torch.zeros(
         1,
+        3,
+        input_size[0],
+        input_size[1],
+        device=device,
     )
+
+    with torch.no_grad():
+        model(dummy)
+
+    for handle in handles:
+        handle.remove()
+
+    spatial = [
+        (module_name, module)
+        for module_name, module in layers
+        if shapes[module_name][-2] >= 4 and shapes[module_name][-1] >= 4
+    ]
+
+    if spatial:
+        return spatial[-1]
+
+    return layers[-1]
 
 
 def _gradcam(
@@ -83,7 +131,7 @@ def _gradcam(
         dim=(2, 3),
         keepdim=True,
     )
-    cam = (weights * activations['value']).sum(dim=1).clamp_min(0).squeeze()
+    cam = (weights * activations['value']).sum(dim=1).clamp_min(0).squeeze(0)
     cam = torch.nn.functional.interpolate(
         cam.unsqueeze(0).unsqueeze(0),
         size=image.shape[-2:],
@@ -113,9 +161,25 @@ def main() -> None:
         required=True,
     )
     parser.add_argument(
-        '--num-images',
+        '--target-layer',
+        type=str,
+        default=None,
+        help='Conv2d module name; defaults to the last conv with spatial size at least 4x4',
+    )
+    parser.add_argument(
+        '--num-correct',
         type=int,
-        default=16,
+        default=8,
+    )
+    parser.add_argument(
+        '--num-incorrect',
+        type=int,
+        default=8,
+    )
+    parser.add_argument(
+        '--split',
+        type=str,
+        default='valid',
     )
     parser.add_argument(
         '--device',
@@ -132,31 +196,74 @@ def main() -> None:
     model.to(args.device)
     model.eval()
 
-    data = context['data']
-    data_key = 'test' if 'test' in data else 'valid'
-    images, _ = next(iter(data[data_key]))
-    images = images[: args.num_images].to(args.device)
-    target_layer = _find_last_conv(model)
+    loader = get_loader(
+        args.config,
+        context,
+        args.split,
+    )
+    images, labels = next(iter(loader))
+    predictions = predict(
+        model,
+        images,
+        args.device,
+    )
+    indices = select_indices(
+        predictions,
+        labels,
+        args.num_correct,
+        args.num_incorrect,
+    )
+    input_size = (int(images.shape[-2]), int(images.shape[-1]))
+    target_name, target_layer = _find_target_layer(
+        model,
+        input_size,
+        args.target_layer,
+    )
+    class_names = list(cast(CIFAR100, loader.dataset).classes)
     args.output_dir.mkdir(
         parents=True,
         exist_ok=True,
     )
+    rows: list[dict[str, Any]] = []
 
-    for index, image in enumerate(images):
+    for index in indices:
+        image = images[index].to(args.device)
         cam, prediction = _gradcam(
             model=model,
             target_layer=target_layer,
             image=image,
         )
+        label = int(labels[index])
+        correct = prediction == label
+        stem = f'{index:04d}_{"correct" if correct else "incorrect"}'
         save_image(
-            _unnormalize(image),
-            args.output_dir / f'image_{index}.png',
+            unnormalize(image.unsqueeze(0))[0],
+            args.output_dir / f'image_{stem}.png',
         )
         save_image(
             cam,
-            args.output_dir / f'cam_{index}.png',
+            args.output_dir / f'cam_{stem}.png',
         )
-        print(f'image {index}: prediction={prediction}')
+        save_overlay(
+            image,
+            cam,
+            args.output_dir / f'overlay_{stem}.png',
+        )
+        rows.append(
+            {
+                'index': index,
+                'true_label': label,
+                'true_class': class_names[label],
+                'predicted_label': prediction,
+                'predicted_class': class_names[prediction],
+                'correct': correct,
+                'target_layer': target_name,
+            }
+        )
+        print(f'{stem}: true={class_names[label]} pred={class_names[prediction]}')
+
+    write_manifest(rows, args.output_dir / 'manifest.csv')
+    print(f'target layer: {target_name}')
 
 
 if __name__ == '__main__':

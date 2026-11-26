@@ -113,7 +113,7 @@ loss_fn:
       name: CrossEntropyLoss
 
 engine:
-  module: handlers.trainer
+  module: engine.trainer
   name: Trainer.factory
   kwargs:
     model: model
@@ -122,7 +122,7 @@ engine:
     loss_fn: loss_fn
     device: "'cuda'"
     max_epochs: 200
-    max_grad_norm: 1.0
+    max_grad_norm: None
 
 timer:
   module: ignite.handlers

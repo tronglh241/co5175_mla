@@ -110,7 +110,7 @@ loss_fn:
       name: CrossEntropyLoss
 
 engine:
-  module: handlers.trainer
+  module: engine.trainer
   name: Trainer.factory
   kwargs:
     model: model

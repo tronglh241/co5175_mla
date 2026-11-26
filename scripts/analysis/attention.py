@@ -2,7 +2,7 @@ import argparse
 import math
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import torch
 from torchvision.utils import save_image
@@ -15,11 +15,17 @@ if str(ROOT) not in sys.path:
         str(ROOT),
     )
 
-from scripts.analysis.utils import load_checkpoint, load_context
-
-
-MEAN = torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1)
-STD = torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
+from datasets.cifar100 import CIFAR100
+from scripts.analysis.utils import (
+    get_loader,
+    load_checkpoint,
+    load_context,
+    predict,
+    save_overlay,
+    select_indices,
+    unnormalize,
+    write_manifest,
+)
 
 
 def _vit_blocks(model: torch.nn.Module) -> Any:
@@ -36,16 +42,6 @@ def _vit_blocks(model: torch.nn.Module) -> Any:
         raise RuntimeError('model does not expose ViT blocks')
 
     return inner.blocks
-
-
-def _unnormalize(image: torch.Tensor) -> torch.Tensor:
-    mean = MEAN.to(image.device)
-    std = STD.to(image.device)
-
-    return (image * std + mean).clamp(
-        0,
-        1,
-    )
 
 
 def _rollout(attentions: list[torch.Tensor]) -> torch.Tensor:
@@ -72,49 +68,14 @@ def _rollout(attentions: list[torch.Tensor]) -> torch.Tensor:
     return rollout
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description='Generate attention rollout maps for a ViT.')
-    parser.add_argument(
-        '--config',
-        type=Path,
-        required=True,
-    )
-    parser.add_argument(
-        '--checkpoint',
-        type=Path,
-        required=True,
-    )
-    parser.add_argument(
-        '--output-dir',
-        type=Path,
-        required=True,
-    )
-    parser.add_argument(
-        '--num-images',
-        type=int,
-        default=16,
-    )
-    parser.add_argument(
-        '--device',
-        default='cuda',
-    )
-    args = parser.parse_args()
-
-    context = load_context(args.config)
-    model = context['model']
-    load_checkpoint(
-        model,
-        args.checkpoint,
-    )
-    model.to(args.device)
-    model.eval()
-
-    data = context['data']
-    data_key = 'test' if 'test' in data else 'valid'
-    images, _ = next(iter(data[data_key]))
-    images = images[: args.num_images].to(args.device)
+def _attention_rollout(
+    model: torch.nn.Module,
+    images: torch.Tensor,
+) -> torch.Tensor:
     blocks = _vit_blocks(model)
     attentions: list[torch.Tensor] = []
+    handles: list[Any] = []
+    fused_attn: list[tuple[Any, bool]] = []
 
     def make_hook() -> Any:
         def hook(
@@ -124,9 +85,6 @@ def main() -> None:
             attentions.append(inputs[0].detach())
 
         return hook
-
-    handles: list[Any] = []
-    fused_attn: list[tuple[Any, bool]] = []
 
     for block in blocks:
         if hasattr(
@@ -147,34 +105,134 @@ def main() -> None:
     for attention, value in fused_attn:
         attention.fused_attn = value
 
-    rollout = _rollout(attentions)
+    return _rollout(attentions)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description='Generate attention rollout maps for a ViT.')
+    parser.add_argument(
+        '--config',
+        type=Path,
+        required=True,
+    )
+    parser.add_argument(
+        '--checkpoint',
+        type=Path,
+        required=True,
+    )
+    parser.add_argument(
+        '--output-dir',
+        type=Path,
+        required=True,
+    )
+    parser.add_argument(
+        '--num-correct',
+        type=int,
+        default=8,
+    )
+    parser.add_argument(
+        '--num-incorrect',
+        type=int,
+        default=8,
+    )
+    parser.add_argument(
+        '--split',
+        type=str,
+        default='valid',
+    )
+    parser.add_argument(
+        '--device',
+        default='cuda',
+    )
+    args = parser.parse_args()
+
+    context = load_context(args.config)
+    model = context['model']
+    load_checkpoint(
+        model,
+        args.checkpoint,
+    )
+    model.to(args.device)
+    model.eval()
+
+    loader = get_loader(
+        args.config,
+        context,
+        args.split,
+    )
+    images, labels = next(iter(loader))
+    predictions = predict(
+        model,
+        images,
+        args.device,
+    )
+    indices = select_indices(
+        predictions,
+        labels,
+        args.num_correct,
+        args.num_incorrect,
+    )
+    selected_images = images[indices].to(args.device)
+    rollout = _attention_rollout(
+        model,
+        selected_images,
+    )
     tokens = rollout.shape[-1]
     grid = int(math.sqrt(tokens - 1))
+    class_names = list(cast(CIFAR100, loader.dataset).classes)
     args.output_dir.mkdir(
         parents=True,
         exist_ok=True,
     )
+    rows: list[dict[str, Any]] = []
 
-    for index, image in enumerate(images):
-        cam = rollout[index, 0, 1:].reshape(
+    for position, index in enumerate(indices):
+        image = selected_images[position]
+        cam = rollout[position, 0, 1:].reshape(
             grid,
             grid,
         )
         cam = cam / (cam.max() + 1e-8)
-        cam = torch.nn.functional.interpolate(
-            cam.unsqueeze(0).unsqueeze(0),
-            size=image.shape[-2:],
-            mode='bilinear',
-            align_corners=False,
-        ).squeeze()
+        cam = (
+            torch.nn.functional.interpolate(
+                cam.unsqueeze(0).unsqueeze(0),
+                size=image.shape[-2:],
+                mode='bilinear',
+                align_corners=False,
+            )
+            .squeeze(0)
+            .squeeze(0)
+        )
+        prediction = int(predictions[index])
+        label = int(labels[index])
+        correct = prediction == label
+        stem = f'{index:04d}_{"correct" if correct else "incorrect"}'
         save_image(
-            _unnormalize(image),
-            args.output_dir / f'image_{index}.png',
+            unnormalize(image.unsqueeze(0))[0],
+            args.output_dir / f'image_{stem}.png',
         )
         save_image(
             cam,
-            args.output_dir / f'attention_{index}.png',
+            args.output_dir / f'attention_{stem}.png',
         )
+        save_overlay(
+            image,
+            cam,
+            args.output_dir / f'overlay_{stem}.png',
+        )
+        rows.append(
+            {
+                'index': index,
+                'true_label': label,
+                'true_class': class_names[label],
+                'predicted_label': prediction,
+                'predicted_class': class_names[prediction],
+                'correct': correct,
+            }
+        )
+        print(f'{stem}: true={class_names[label]} pred={class_names[prediction]}')
+
+    write_manifest(rows, args.output_dir / 'manifest.csv')
 
 
 if __name__ == '__main__':

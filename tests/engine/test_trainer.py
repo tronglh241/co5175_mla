@@ -7,7 +7,7 @@ import torch
 from torch.nn import functional as F
 from torch.utils.data import DataLoader, TensorDataset
 
-from handlers.trainer import Trainer
+from engine.trainer import Trainer
 
 
 def _build() -> tuple[
@@ -123,37 +123,6 @@ def test_max_epochs_runs_expected_iterations() -> None:
     trainer.run()
 
     assert trainer.state.iteration == 4
-
-
-def test_max_iters_runs_expected_iterations() -> None:
-    model, loader, optimizer, loss_fn = _build()
-    trainer = Trainer.factory(
-        model=model,
-        data=loader,
-        optimizer=optimizer,
-        loss_fn=loss_fn,
-        device='cpu',
-        max_iters=4,
-    )
-
-    trainer.run()
-
-    assert trainer.state.iteration == 4
-
-
-def test_rejects_max_epochs_and_max_iters() -> None:
-    model, loader, optimizer, loss_fn = _build()
-
-    with pytest.raises(ValueError):
-        Trainer.factory(
-            model=model,
-            data=loader,
-            optimizer=optimizer,
-            loss_fn=loss_fn,
-            device='cpu',
-            max_epochs=1,
-            max_iters=1,
-        )
 
 
 def test_rejects_non_positive_max_grad_norm() -> None:

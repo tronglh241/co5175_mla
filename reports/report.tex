@@ -14,6 +14,7 @@
 \usepackage[top=2.5cm, bottom=2.0cm, left=3.0cm, right=2.0cm]{geometry}
 \usepackage{setspace}\onehalfspacing
 \usepackage[hidelinks]{hyperref}
+\usepackage{makecell}
 
 \setmainfont{Latin Modern Roman}
 \setsansfont{Latin Modern Sans}
@@ -132,7 +133,7 @@
 
 \subsection{Phương pháp trực quan hóa}
 \begin{itemize}
-    \item Grad-CAM cho ResNet; attention map / rollout cho ViT.
+    \item Grad-CAM~\cite{selvaraju2017gradcam} cho ResNet; attention map / rollout~\cite{abnar2020rollout} cho ViT.
 \end{itemize}
 
 % ---------------------------------------------------------------
@@ -140,99 +141,356 @@
 \label{sec:setup}
 
 \subsection{Tập dữ liệu CIFAR-100 và phân tích khám phá (EDA)}
+\label{subsec:dataset}
 \begin{itemize}
-    \item Mô tả: 100 lớp, 20 superclass, ảnh $32\times32$, chia 45{,}000 train / 5{,}000 validation, tập test chuẩn.
+    \item Mô tả: 100 lớp, 20 superclass, ảnh $32\times32$, chia 45\,000 train / 5\,000 validation, tập test chuẩn.
     \item EDA: phân phối nhãn, thống kê pixel theo kênh (mean, std), ảnh mẫu theo lớp.
     \item Số ảnh mỗi lớp ở từng tỉ lệ dữ liệu (1\%, 5\%, 10\%, 50\%, 100\%); cách lấy mẫu stratified, val cố định.
     \item Tiền xử lý: chuẩn hóa và augmentation.
 \end{itemize}
 
 \subsection{Mô hình}
+\label{subsec:models}
+
+Trong bài này, nhóm khảo sát ba họ mô hình gồm Logistic regression, ResNet-34 và ViT-S/8. Hai kiến trúc mạng nơ-ron sâu được huấn luyện theo cả hai thiết lập khởi tạo từ đầu (scratch) và tinh chỉnh từ trọng số tiền huấn luyện (pretrained), tạo nên tổng cộng năm cấu hình thực nghiệm. Cơ sở kiến trúc chi tiết của từng mô hình đã được trình bày tại Mục~\ref{sec:methods}, trong phạm vi tiểu mục này, nhóm tập trung đặc tả các thiết lập triển khai, cơ chế khởi tạo tham số và độ phức tạp tính toán của từng cấu hình.
+
+\paragraph{Nguồn cài đặt và trọng số tiền huấn luyện.}
+Nhóm triển khai các mô hình dựa trên các thư viện chuẩn và các checkpoint công khai để bảo đảm tính tái lập của thực nghiệm:
 \begin{itemize}
-    \item Bảng 5 cấu hình: khởi tạo, số tham số, FLOPs.
+    \item \textbf{ResNet-34:} Nhóm sử dụng cài đặt chuẩn từ thư viện \texttt{torchvision}. Với chế độ pretrained, nhóm sử dụng bộ trọng số ImageNet-1k tiêu chuẩn phiên bản đầu tiên do \texttt{torchvision} cung cấp, vốn được huấn luyện có giám sát cho bài toán phân loại 1000 lớp trên tập dữ liệu ImageNet \cite{imagenet}.
+    \item \textbf{ViT-S/8:} Nhóm sử dụng cài đặt từ thư viện \texttt{timm} \cite{rw2019timm}. Với chế độ pretrained, nhóm sử dụng checkpoint của kiến trúc ViT-Small với kích thước patch $8\times8$ ở độ phân giải đầu vào $224\times224$ do \texttt{timm} phân phối, được huấn luyện theo phương thức tự giám sát DINO trên tập ImageNet-1k.
 \end{itemize}
+
+\paragraph{Kiến trúc gốc và ảnh đầu vào $32\times32$.}
+Nhóm giữ nguyên toàn bộ cấu trúc kiến trúc gốc của các mô hình mà không thực hiện chỉnh sửa riêng biệt cho kích thước ảnh đầu vào $32\times32$. Cách tiếp cận này nhằm duy trì sự nhất quán kiến trúc giữa hai chế độ khởi tạo từ đầu và tiền huấn luyện, đồng thời bảo đảm khả năng tương thích trực tiếp với các checkpoint tiền huấn luyện đã công bố.
+
+\paragraph{Lớp phân loại và phạm vi tinh chỉnh.}
+Với mọi cấu hình tham gia thực nghiệm, nhóm thay thế tầng phân loại đầu ra cuối cùng bằng một lớp tuyến tính gồm $K=100$ nút đầu ra tương ứng với số lớp của bài toán, được khởi tạo ngẫu nhiên trước khi bước vào quá trình huấn luyện và tinh chỉnh trên tập dữ liệu mục tiêu.
+
+\paragraph{Tổng hợp cấu hình.}
+Bảng~\ref{tab:models} tổng hợp phương thức khởi tạo, số lượng tham số và chi phí tính toán theo FLOPs của năm cấu hình thực nghiệm. Các chỉ số tính toán được đo trên ảnh đầu vào có kích thước $32\times32$ cho một lượt suy luận đơn lẻ, đã bao gồm tầng phân loại 100 lớp.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Tổng hợp các cấu hình mô hình trong thực nghiệm, với giá trị FLOPs được tính cho một ảnh đầu vào ở một lượt suy luận.}
+    \label{tab:models}
+    \begin{tabular}{llcc}
+        \toprule
+        Mô hình                & Khởi tạo & Tham số (M) & FLOPs (G) \\
+        \midrule
+        Logistic regression    & Random   & $0.31$      & $0.0006$  \\
+        ResNet-34 (scratch)    & Random   & $21.34$     & $0.15$    \\
+        ResNet-34 (pretrained) & ImageNet & $21.34$     & $0.15$    \\
+        ViT-S/8 (scratch)      & Random   & $21.41$     & $0.72$    \\
+        ViT-S/8 (pretrained)   & DINO     & $21.41$     & $0.72$    \\
+        \bottomrule
+    \end{tabular}
+\end{table}
 
 \subsection{Cấu hình huấn luyện}
+\label{subsec:training}
+
+Trong toàn bộ thực nghiệm, nhóm sử dụng hàm mất mát cross-entropy và bộ tối ưu AdamW \cite{loshchilov2018decoupled}. Nhóm áp dụng cùng một giao thức huấn luyện gồm bộ tối ưu, lịch điều chỉnh tốc độ học và tiêu chí dừng cho mọi mô hình và mọi tỉ lệ dữ liệu. Sự khác biệt giữa các cấu hình chỉ nằm ở tốc độ học khởi tạo và việc dùng data augmentation. Các siêu tham số được ấn định trước, không tinh chỉnh riêng cho từng mô hình nhằm bảo đảm ngân sách tinh chỉnh công bằng.
+
+\paragraph{Bộ tối ưu và tốc độ học.}
+Nhóm dùng kích thước batch $256$, bộ tối ưu AdamW theo mặc định PyTorch. Tốc độ học khởi tạo $\eta_0$ được đặt như sau:
 \begin{itemize}
-    \item Bảng siêu tham số: AdamW, batch 256, tối đa 200 epoch, LR theo nhóm ($10^{-3}$ baseline và scratch, $10^{-4}$ fine-tune), weight decay $0.01$.
-    \item ReduceLROnPlateau (patience 10), early stopping (patience 20), checkpoint theo val accuracy, deterministic.
+    \item \textbf{Baseline Logistic regression và các mô hình scratch:} $\eta_0 = 10^{-3}$.
+    \item \textbf{Các mô hình pretrained:} $\eta_0 = 10^{-4}$ cho toàn bộ tham số, kể cả lớp phân loại mới.
 \end{itemize}
+
+\paragraph{Lịch điều chỉnh tốc độ học và tiêu chí dừng.}
+Nhóm dùng \texttt{ReduceLROnPlateau} theo validation loss với patience $10$ epoch và các tham số mặc định của PyTorch với hệ số giảm $0.1$. Quá trình huấn luyện dừng sớm khi validation loss không cải thiện sau $20$ epoch liên tiếp, hoặc khi đạt tối đa $200$ epoch. Checkpoint đánh giá trên tập test là checkpoint đạt validation accuracy cao nhất, tách biệt với tiêu chí dừng theo validation loss.
+
+\paragraph{Tăng cường dữ liệu.}
+Nhóm áp dụng data augmentation cho mọi mô hình sâu gồm ResNet-34 và ViT-S/8 ở cả hai chế độ scratch và pretrained, trong khi baseline Logistic regression không dùng augmentation. Bảng~\ref{tab:augmentation} liệt kê các phép biến đổi tăng cường dữ liệu áp dụng cho các mô hình sâu.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Các phép tăng cường dữ liệu áp dụng cho mô hình sâu.}
+    \label{tab:augmentation}
+    \begin{tabular}{ll}
+        \toprule
+        Phép biến đổi                 & Thiết lập                                                                                                                                            \\
+        \midrule
+        \texttt{RandomResizedCrop}    & Kích thước $32$, tỉ lệ \texttt{(0.8, 1.0)}, nội suy \texttt{BICUBIC}                                                                                 \\
+        \texttt{RandomHorizontalFlip} & Mặc định                                                                                                                                             \\
+        \texttt{RandomAffine}         & \makecell[l]{Góc xoay \texttt{10}, dịch chuyển \texttt{(0.05, 0.05)}, tỉ lệ \texttt{(0.95, 1.05)}, \\ nghiêng \texttt{5}, điền giá trị \texttt{128}} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{Tính tất định và tái lập.}
+Nhóm cài đặt seed và khai báo toàn bộ thiết lập trong tệp cấu hình YAML để bảo đảm tính tất định và khả năng tái lập của thực nghiệm. Trạng thái của các bộ sinh số ngẫu nhiên cũng được lưu cùng checkpoint để khôi phục khi huấn luyện tiếp. Các tập con theo tỉ lệ $1\%$, $5\%$, $10\%$ và $50\%$ được chọn một lần và cố định cho mọi seed, seed chỉ chi phối khởi tạo trọng số của lớp phân loại mới và mô hình scratch, thứ tự dữ liệu và phép augmentation ngẫu nhiên.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Tổng hợp cấu hình huấn luyện.}
+    \label{tab:training}
+    \begin{tabular}{ll}
+        \toprule
+        Thiết lập           & Cấu hình                                                                 \\
+        \midrule
+        Hàm mất mát         & Cross-entropy                                                            \\
+        Bộ tối ưu           & AdamW                                                                    \\
+        Kích thước batch    & $256$                                                                    \\
+        Tốc độ học khởi tạo & $10^{-3}$ (baseline, scratch), $10^{-4}$ (pretrained)                    \\
+        Scheduler           & \texttt{ReduceLROnPlateau} (validation loss, patience $10$, hệ số $0.1$) \\
+        Early stopping      & Validation loss, patience $20$, tối đa $200$ epoch                       \\
+        Chọn checkpoint     & Validation accuracy cao nhất                                             \\
+        Augmentation        & Áp dụng cho mô hình sâu, không cho baseline                              \\
+        Tính tất định       & Cấu hình qua YAML, cài đặt seed và lưu trạng thái RNG                    \\
+        \bottomrule
+    \end{tabular}
+\end{table}
 
 \subsection{Giao thức đánh giá}
-\begin{itemize}
-    \item Metric; seed: 1 seed cho 1\%, 5\%, 10\%, 50\% và 3 seed cho 100\% (tổng 35 run chính); mean $\pm$ std chỉ ở 100\%.
-    \item Phần cứng, thời gian huấn luyện, số tham số.
-\end{itemize}
+\label{subsec:evaluation}
 
+Độ đo chính của nhóm là accuracy trên tập test chuẩn gồm $N_{\text{test}} = 10\,000$ ảnh của tập CIFAR-100:
+\begin{equation}
+    \text{Acc} = \frac{1}{N_{\text{test}}} \sum_{i=1}^{N_{\text{test}}} \mathbb{I}\!\left(\hat{y}_i = y_i\right),
+\end{equation}
+trong đó $y_i$ là nhãn thực tế của mẫu thứ $i$, $\hat{y}_i$ là nhãn dự đoán của mô hình cho mẫu đó, và $\mathbb{I}(\cdot)$ là hàm chỉ báo nhận giá trị bằng $1$ nếu điều kiện bên trong đúng và bằng $0$ trong trường hợp ngược lại. Mỗi lượt huấn luyện chỉ đánh giá trên tập test một lần duy nhất bằng checkpoint đạt accuracy cao nhất trên tập validation (Mục~\ref{subsec:training}). Toàn bộ quyết định liên quan đến lựa chọn checkpoint, điều chỉnh tốc độ học và dừng sớm đều dựa trên tập validation cố định gồm $5\,000$ ảnh, nhờ đó tập test hoàn toàn tách biệt khỏi quá trình huấn luyện và điều chỉnh mô hình.
 % ---------------------------------------------------------------
 \section{Kết quả và thảo luận}
 \label{sec:results}
 
-\subsection{Kết quả chính và learning curve}
+\subsection{Kết quả chính}
+\label{subsec:main-results}
+
+Bảng~\ref{tab:main} và Hình~\ref{fig:lc} trình bày test accuracy của năm cấu hình theo các mức tỉ lệ dữ liệu huấn luyện $1\%$, $5\%$, $10\%$, $50\%$ và $100\%$. Tại mức $100\%$, nhóm báo cáo giá trị trung bình kèm độ lệch chuẩn mẫu qua $3$ seed. Ở các mức tỉ lệ thấp hơn, nhóm chạy $1$ seed nên không có độ lệch chuẩn.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Test accuracy (\%) theo mô hình và tỉ lệ dữ liệu huấn luyện. Tại mức $100\%$, giá trị là trung bình $\pm$ độ lệch chuẩn mẫu của $3$ seed; tại các mức còn lại, giá trị lấy từ $1$ seed. Số in đậm là kết quả cao nhất theo từng cột.}
+    \label{tab:main}
+    \begin{tabular}{llccccc}
+        \toprule
+                            &            & \multicolumn{5}{c}{Tỉ lệ dữ liệu huấn luyện (\%)}                                                                                      \\
+        \cmidrule(lr){3-7}
+        Mô hình             & Kiểu       & $1$                                               & $5$              & $10$             & $50$             & $100$                     \\
+        \midrule
+        Logistic regression & ---        & $6.49$                                            & $10.06$          & $12.42$          & $15.78$          & $17.17 \pm 0.09$          \\
+        \midrule
+        ResNet-34           & Scratch    & $7.35$                                            & $16.12$          & $23.36$          & $45.04$          & $54.32 \pm 0.12$          \\
+        ResNet-34           & Pretrained & $16.09$                                           & $31.94$          & $38.67$          & $54.26$          & $60.02 \pm 0.47$          \\
+        ViT-S/8             & Scratch    & $5.70$                                            & $12.25$          & $15.84$          & $19.62$          & $22.60 \pm 5.94$          \\
+        ViT-S/8             & Pretrained & $\mathbf{27.63}$                                  & $\mathbf{49.64}$ & $\mathbf{57.32}$ & $\mathbf{74.34}$ & $\mathbf{77.47 \pm 0.67}$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\linewidth]{images/test_accuracy.pdf}
+    \caption{Learning curve: test accuracy theo tỉ lệ dữ liệu huấn luyện của năm cấu hình. Tại mức $100\%$, mỗi điểm thể hiện giá trị trung bình của $3$ seed.}
+    \label{fig:lc}
+\end{figure}
+
+\paragraph{Baseline.}
+Logistic regression chỉ đạt từ $6.49\%$ đến $17.17\%$ khi tăng dữ liệu từ $1\%$ lên $100\%$, cho thấy mô hình tuyến tính trên điểm ảnh thô bị giới hạn khả năng biểu diễn và sớm bão hòa. Khi dữ liệu đạt từ $5\%$ trở lên, tất cả mô hình mạng nơ-ron sâu đều vượt baseline. Riêng ở mức $1\%$, ba cấu hình huấn luyện từ đầu đều nằm trong vùng hẹp từ $5.70\%$ đến $7.35\%$.
+
+\paragraph{So sánh giữa ResNet-34 và ViT-S/8.}
+Để so sánh trực tiếp hai kiến trúc ở cùng chế độ khởi tạo $s \in \{\text{scratch}, \text{pretrained}\}$ và cùng tỉ lệ dữ liệu $p$, nhóm sử dụng hiệu số độ chính xác:
+\begin{equation}
+    \Delta_{\text{arch}}^{s}(p) = \text{Acc}_{\text{ResNet-34}}^{s}(p) - \text{Acc}_{\text{ViT-S/8}}^{s}(p).
+\end{equation}
+Giá trị hiệu số qua từng mức dữ liệu được tổng hợp trong Bảng~\ref{tab:arch-gap}.
+
 \begin{itemize}
-    \item Bảng accuracy theo mô hình và tỉ lệ dữ liệu; learning curve theo \% dữ liệu (RQ1).
+    \item \textbf{Chế độ scratch:} ResNet-34 đạt độ chính xác cao hơn ViT-S/8 ở mọi tỉ lệ dữ liệu và khoảng cách nới rộng dần khi lượng dữ liệu tăng lên. Tại mức $1\%$, chênh lệch $+1.65$ điểm phần trăm khá nhỏ nên chưa đủ cơ sở khẳng định khác biệt rõ rệt. Ngược lại, ViT-S/8 ở chế độ scratch học kém hiệu quả: tại mức $100\%$ dữ liệu chỉ đạt $22.60 \pm 5.94\%$, cao hơn baseline khoảng $5$ điểm phần trăm và tương đương với ResNet-34 scratch khi chỉ dùng $10\%$ dữ liệu với $23.36\%$. Ngoài ra, đường cong của ViT-S/8 scratch gần như chững lại từ $50\%$ đến $100\%$ và có độ lệch chuẩn lớn, cho thấy sự thiếu ổn định giữa các seed.
+    \item \textbf{Chế độ pretrained:} ViT-S/8 vượt trội ResNet-34 ở toàn bộ các mức dữ liệu, thể hiện qua các giá trị âm của $\Delta_{\text{arch}}^{\text{pretrained}}(p)$ và khoảng cách chênh lệch lớn duy trì ổn định theo tỉ lệ dữ liệu. Bên cạnh đó, ViT-S/8 pretrained còn thể hiện hiệu quả sử dụng dữ liệu cao: chỉ với $10\%$ dữ liệu đạt $57.32\%$, cấu hình này đã vượt qua ResNet-34 scratch dùng $100\%$ dữ liệu đạt $54.32\%$.
 \end{itemize}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Hiệu số kiến trúc $\Delta_{\text{arch}}^{s}(p) = \text{Acc}_{\text{ResNet-34}}^{s}(p) - \text{Acc}_{\text{ViT-S/8}}^{s}(p)$ theo tỉ lệ dữ liệu $p$ (đơn vị: điểm phần trăm).}
+    \label{tab:arch-gap}
+    \begin{tabular}{lccccc}
+        \toprule
+        Hiệu số kiến trúc                 & $1\%$    & $5\%$    & $10\%$   & $50\%$   & $100\%$  \\
+        \midrule
+        Scratch: ResNet-34 $-$ ViT-S/8    & $+1.65$  & $+3.87$  & $+7.52$  & $+25.42$ & $+31.72$ \\
+        Pretrained: ResNet-34 $-$ ViT-S/8 & $-11.54$ & $-17.70$ & $-18.65$ & $-20.08$ & $-17.45$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Nhìn chung, không có kiến trúc nào chiếm ưu thế tuyệt đối trong mọi kịch bản: ResNet-34 phù hợp hơn khi huấn luyện từ đầu, trong khi ViT-S/8 vượt trội khi được khởi tạo từ trọng số tiền huấn luyện.
 
 \subsection{Scratch so với pretrained}
-\begin{itemize}
-    \item Mức tăng nhờ pretraining theo tỉ lệ dữ liệu cho từng kiến trúc (RQ2).
-\end{itemize}
+\label{subsec:pretraining}
+
+Để đo mức cải thiện nhờ tiền huấn luyện của từng kiến trúc $m \in \{\text{ResNet-34}, \text{ViT-S/8}\}$ tại tỉ lệ dữ liệu $p$, nhóm tính hiệu số:
+\begin{equation}
+    \Delta_{\text{pre}}(p; m) = \text{Acc}_{m}^{\text{pretrained}}(p) - \text{Acc}_{m}^{\text{scratch}}(p).
+\end{equation}
+Với $p = 1\%, 5\%, 10\%, 50\%, 100\%$, kết quả thu được từ Bảng~\ref{tab:main} tóm tắt trong Bảng~\ref{tab:pretrain-gap}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Cải thiện nhờ tiền huấn luyện $\Delta_{\text{pre}}(p; m) = \text{Acc}_{m}^{\text{pretrained}}(p) - \text{Acc}_{m}^{\text{scratch}}(p)$ theo tỉ lệ dữ liệu $p$ ($\%$ điểm phần trăm).}
+    \label{tab:pretrain-gap}
+    \begin{tabular}{lccccc}
+        \toprule
+        Mô hình                           & $1\%$   & $5\%$   & $10\%$  & $50\%$  & $100\%$ \\
+        \midrule
+        ResNet-34: pretrained $-$ scratch & $8.74$  & $15.82$ & $15.31$ & $9.22$  & $5.70$  \\
+        ViT-S/8: pretrained $-$ scratch   & $21.93$ & $37.39$ & $41.48$ & $54.72$ & $54.87$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{ResNet-34.}
+Lợi ích từ tiền huấn luyện của ResNet-34 tăng lên khi dữ liệu ít đến vừa, đạt đỉnh khoảng $15$--$16$ điểm phần trăm ở mức $5\%$--$10\%$, rồi giảm dần còn $5.70$ điểm ở mức $100\%$. Ở mức $1\%$, trọng số ImageNet giúp tăng accuracy từ $7.35\%$ lên $16.09\%$, nhưng khi đủ dữ liệu thì mô hình scratch thu hẹp đáng kể khoảng cách. Dù vậy, mức tăng $5.70$ điểm ở $100\%$ vẫn cao hơn nhiều so với độ lệch chuẩn giữa các seed với $0.12$ và $0.47$, nên đây là khác biệt có ý nghĩa.
+
+\paragraph{ViT-S/8.}
+ViT-S/8 nhận được lợi ích lớn hơn rất nhiều từ tiền huấn luyện và không bị giảm mạnh khi tăng dữ liệu: mức tăng đi từ $21.93$ điểm ở $1\%$ lên gần $55$ điểm ở mức $50\%$ và $100\%$. Ở mức $1\%$, accuracy tăng gần $5$ lần từ $5.70\%$ lên $27.63\%$, còn ở mức $100\%$ đạt $77.47\%$ so với $22.60\%$ của bản scratch.
+
+\paragraph{Thảo luận.}
+Sự khác biệt này phù hợp với đặc tính của hai kiến trúc đã nêu ở Mục~\ref{sec:methods}. Lớp tích chập có sẵn thiên kiến quy nạp về tính cục bộ và tính đồng biến tịnh tiến nên ResNet-34 học khá tốt ngay cả khi huấn luyện từ đầu. Ngược lại, ViT-S/8 thiếu các thiên kiến này từ đầu nên cần lượng lớn dữ liệu hoặc trọng số tiền huấn luyện tốt để đạt hiệu năng cao.
 
 \subsection{Trực quan hóa Grad-CAM và attention}
-\begin{itemize}
-    \item Ví dụ dự đoán đúng và sai trên model 100\% dữ liệu; nhận xét khác biệt CNN và ViT (RQ3).
-\end{itemize}
+\label{subsec:visualization}
+
+Hình~\ref{fig:gradcam-attention} minh họa các vùng ảnh mà ResNet-34 và ViT-S/8 tập trung khi dự đoán trên tập test, dùng checkpoint đạt validation accuracy cao nhất ở tỉ lệ $100\%$ dữ liệu. Hai cột đầu là các mẫu cả hai mô hình dự đoán đúng, hai cột sau là các mẫu có ít nhất một mô hình dự đoán sai. Với ResNet-34, Grad-CAM~\cite{selvaraju2017gradcam} được lấy tại conv cuối của \texttt{layer2}. Với ViT-S/8, attention rollout~\cite{abnar2020rollout} từ token CLS được chiếu lên lưới $4\times4$ patch.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\linewidth]{images/gradcam_attention.pdf}
+    \caption{So sánh vùng tập trung của ResNet-34 (Grad-CAM) và ViT-S/8 (attention rollout) trên các mẫu đúng và sai ở tỉ lệ $100\%$ dữ liệu. Màu nóng biểu thị mức đóng góp hoặc attention cao hơn.}
+    \label{fig:gradcam-attention}
+\end{figure}
+
+Ở các mẫu đúng, Grad-CAM của ResNet-34 tập trung vào một vùng tương đối nhỏ và bám sát vật thể, điển hình là khung xe đạp hoặc phần đầu của cá mập. Attention của ViT-S/8 cũng hướng về vật thể nhưng phân bố rộng hơn, bao phủ gần như toàn bộ khung xe hoặc thân cá và lan sang cả nền xung quanh. Điều này phù hợp với việc ViT thiếu thiên kiến cục bộ của tích chập và phải học quan hệ toàn cục giữa các patch.
+
+Ở các mẫu sai, hai mô hình thất bại theo hai kiểu khác nhau. Với mẫu tôm hùm, cả hai bản đồ đều dồn vào cặp càng tôm, bộ phận dễ bị nhầm với cánh hoa, nhưng ResNet-34 dự đoán thành hoa tulip còn ViT-S/8 dự đoán thành con sóc; chú ý đúng vật thể vẫn chưa đủ để phân loại đúng. Với mẫu xe tăng, Grad-CAM của ResNet-34 lại dồn vào thảm cỏ và tán lá phía sau thay vì thân xe, tức mô hình dựa vào ngữ cảnh nền, điều này giải thích vì sao nó dự đoán thành tàu lửa. Attention của ViT-S/8 thì trải rộng trên cả vật thể lẫn nền nhưng vẫn cho dự đoán sai. Khác biệt này phản ánh bản chất của hai phương pháp: Grad-CAM lấy gradient theo lớp dự đoán nên cho biết mô hình dựa vào đâu để đưa ra quyết định, còn attention rollout không phụ thuộc lớp và chỉ đo luồng thông tin giữa các token.
 
 \subsection{Chi phí tính toán}
-\begin{itemize}
-    \item Tham số, FLOPs, thời gian mỗi epoch, throughput suy luận, đối chiếu với accuracy ở 100\% (RQ4).
-\end{itemize}
+\label{subsec:cost}
 
-\subsection{Ảnh hưởng của data augmentation}
-\begin{itemize}
-    \item Tóm tắt ngắn kết luận ablation; chi tiết xem Phụ lục~\ref{app:ablation}.
-\end{itemize}
+Nhóm đối chiếu độ chính xác ở mức $100\%$ dữ liệu với chi phí tính toán của từng cấu hình trong Bảng~\ref{tab:cost}. Số tham số và giá trị FLOPs được lấy từ Bảng~\ref{tab:models}, đo trên ảnh đầu vào kích thước $32\times32$. Thời gian huấn luyện mỗi epoch được tính trung bình qua các epoch của một lượt huấn luyện ở mức $100\%$ dữ liệu, sau đó lấy trung bình trên $3$ seed.
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \caption{Chi phí tính toán và test accuracy ở mức $100\%$ dữ liệu, báo cáo theo giá trị trung bình $\pm$ độ lệch chuẩn mẫu của $3$ seed. Giá trị FLOPs tính cho một ảnh đầu vào kích thước $32\times32$.}
+    \label{tab:cost}
+    \begin{tabular}{llcccc}
+        \toprule
+        Mô hình             & Kiểu       & Tham số (M) & FLOPs (G) & \makecell[c]{Thời gian\\/epoch (s)} & Acc (\%)         \\
+        \midrule
+        Logistic regression & ---        & $0.31$      & $0.0006$  & $6.16 \pm 0.14$                     & $17.17 \pm 0.09$ \\
+        ResNet-34           & Scratch    & $21.34$     & $0.15$    & $15.79 \pm 0.19$                    & $54.32 \pm 0.12$ \\
+        ResNet-34           & Pretrained & $21.34$     & $0.15$    & $15.77 \pm 0.16$                    & $60.02 \pm 0.47$ \\
+        ViT-S/8             & Scratch    & $21.41$     & $0.72$    & $16.86 \pm 0.04$                    & $22.60 \pm 5.94$ \\
+        ViT-S/8             & Pretrained & $21.41$     & $0.72$    & $16.89 \pm 0.03$                    & $77.47 \pm 0.67$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{Chi phí tính toán.}
+Hai kiến trúc mạng nơ-ron sâu có số tham số gần tương đương ở mức $21.34$ triệu và $21.41$ triệu, nhưng thời gian huấn luyện mỗi epoch lại xấp xỉ nhau. Cụ thể, ViT-S/8 chậm hơn ResNet-34 chỉ khoảng $7\%$, với $16.86$ giây so với $15.79$ giây ở chế độ scratch và $16.89$ giây so với $15.77$ giây ở chế độ pretrained. Tỉ lệ thời gian thực thi xấp xỉ $1.07$ lần chênh lệch đáng kể so với tỉ lệ FLOPs xấp xỉ $4.8$ lần. Điều này cho thấy số lượng FLOPs không phản ánh trực tiếp độ trễ thực tế trên phần cứng do ViT-S/8 tận dụng hiệu quả hơn các phép nhân ma trận trên GPU. Với cùng một kiến trúc, chế độ scratch và pretrained có số tham số và FLOPs giống hệt nhau nên quá trình tiền huấn luyện không làm tăng chi phí suy luận.
+
+\paragraph{Đối chiếu accuracy và chi phí.}
+Ở chế độ scratch, ViT-S/8 vừa tiêu tốn nhiều FLOPs hơn vừa có độ chính xác thấp hơn ResNet-34 tới $31.72$ điểm phần trăm, do đó bị ResNet-34 vượt trội cả về hiệu năng lẫn chi phí tính toán. Ở chế độ pretrained, ViT-S/8 đạt độ chính xác cao hơn ResNet-34 $17.45$ điểm phần trăm và có số FLOPs gấp khoảng $4.8$ lần, nhưng thời gian mỗi epoch gần như tương đương ở mức $16.89$ giây và $15.77$ giây. Sự chênh lệch này tạo ra một đánh đổi rõ rệt giữa độ chính xác và chi phí tính toán thay vì ưu thế tuyệt đối ở mọi mặt. Baseline Logistic regression có chi phí tính toán rất thấp nhưng chỉ đạt độ chính xác $17.17\%$. Trong toàn bộ khảo sát, cấu hình nổi bật trên biên đánh đổi giữa độ chính xác và chi phí là ViT-S/8 pretrained khi đạt độ chính xác cao nhất $77.47\%$ mà thời gian mỗi epoch chỉ cao hơn ResNet-34 pretrained khoảng $7\%$.
 
 % ---------------------------------------------------------------
 \section{Kết luận và hạn chế}
 \label{sec:conclusion}
 
 \subsection{Kết luận}
+\label{sec:conclusion-answers}
+
+Nhóm so sánh năm cấu hình mô hình gồm baseline logistic regression cùng ResNet-34 và ViT-S/8 ở hai chế độ scratch và pretrained qua bốn câu hỏi nghiên cứu:
+
 \begin{itemize}
-    \item Trả lời lần lượt RQ1--RQ4.
+    \item \textbf{Khoảng cách CNN--ViT theo lượng dữ liệu:} Ở chế độ scratch, ResNet-34 vượt ViT-S/8 ở mọi mức dữ liệu, tăng từ $+1.65$ điểm ở $1\%$ lên $+31.72$ điểm ở $100\%$ (Bảng~\ref{tab:arch-gap}), cho thấy thiên kiến quy nạp của tích chập giúp học từ đầu tốt hơn. Ngược lại, ở chế độ pretrained, ViT-S/8 vượt ResNet-34 khoảng $17$--$20$ điểm ở mọi mức dữ liệu và khoảng cách này gần như không giảm khi tăng dữ liệu.
+    \item \textbf{Vai trò của pretraining:} Tiền huấn luyện cải thiện hiệu năng ở mọi mức dữ liệu nhưng theo hai xu hướng khác nhau. Với ResNet-34, mức tăng đạt đỉnh khoảng $15$--$16$ điểm ở $5\%$--$10\%$ rồi giảm còn $5.70$ điểm ở $100\%$ do mô hình tích chập có thể hoạt động tốt với lượng dữ liệu ít. Với ViT-S/8, mức tăng lớn dần theo dữ liệu, từ $21.93$ điểm ở $1\%$ lên $54.87$ điểm ở $100\%$ (từ $22.60\%$ lên $77.47\%$), bù đắp rõ rệt cho việc thiếu thiên kiến cục bộ.
+    \item \textbf{Vùng tập trung:} Grad-CAM của ResNet-34 tập trung hẹp quanh vật thể, còn attention rollout của ViT-S/8 trải rộng hơn ra cả nền (Mục~\ref{subsec:visualization}). Khi dự đoán sai, hai mô hình cũng bộc lộ kiểu sai khác nhau do khác biệt giữa cơ chế dựa trên gradient và cơ chế lan truyền token.
+    \item \textbf{Đánh đổi accuracy và chi phí:} Dù có số tham số tương đương ($21.34$M và $21.41$M) và FLOPs của ViT-S/8 cao gấp khoảng $4.8$ lần, thời gian mỗi epoch của ViT-S/8 chỉ chậm hơn ResNet-34 khoảng $7\%$ ($16.86$ vs $15.79$ giây ở scratch; $16.89$ vs $15.77$ giây ở pretrained). ViT-S/8 pretrained là cấu hình nổi bật nhất trên biên đánh đổi khi đạt độ chính xác cao nhất ($77.47\%$) với thời gian mỗi epoch chỉ gấp $1.07$ lần ResNet-34 pretrained.
 \end{itemize}
 
-\subsection{Hạn chế và hướng phát triển}
-\begin{itemize}
-    \item Chỉ 1 seed ở 1\%, 5\%, 10\%, 50\% nên không có error bar.
-    \item Một dataset, độ phân giải thấp, confound giữa kiểu pretraining và kiến trúc.
-    \item Hướng mở rộng.
-\end{itemize}
+Tóm lại, không có kiến trúc nào vượt trội hoàn toàn trong mọi bối cảnh. Khi huấn luyện từ đầu trên ảnh $32\times32$ với ít dữ liệu, tích chập vẫn hiệu quả hơn. Khi có trọng số pretrained tốt, ViT-S/8 vượt trội rõ rệt về độ chính xác với chi phí thời gian mỗi epoch tăng không đáng kể.
+
+\subsection{Hạn chế}
+\label{subsec:limitations}
+
+Thực nghiệm của nhóm cũng còn một số hạn chế. Thứ nhất, ở các tỉ lệ dữ liệu $1\%$, $5\%$, $10\%$ và $50\%$, nhóm chỉ chạy một seed nên chưa đánh giá được độ lệch chuẩn giữa các lần chạy, trong khi giá trị trung bình và độ lệch chuẩn mẫu qua ba seed mới được thực hiện ở mức $100\%$ dữ liệu. Thứ hai, toàn bộ khảo sát mới dừng lại trên tập dữ liệu CIFAR-100 với độ phân giải nhỏ $32\times32$, do đó khả năng khái quát hóa của các kết luận sang các tập dữ liệu khác hoặc ảnh có độ phân giải cao hơn chưa được kiểm chứng trực tiếp. Cuối cùng, cấu hình ViT-S/8 pretrained sử dụng trọng số tự giám sát DINO còn ResNet-34 pretrained sử dụng trọng số huấn luyện có giám sát trên ImageNet, nên sự so sánh giữa hai mô hình ở chế độ tiền huấn luyện chưa hoàn toàn đồng nhất về phương thức tiền huấn luyện. Ngoài ra, ablation augmentation chỉ được thực hiện ở mức $100\%$ dữ liệu và trên một kiến trúc, nên chưa cho biết lợi ích của augmentation trong chế độ ít dữ liệu.
 
 % ---------------------------------------------------------------
 \appendix
 
 \section{Ablation: data augmentation}
 \label{app:ablation}
-\begin{itemize}
-    \item Thiết kế: mô hình, tỉ lệ dữ liệu, số seed, các cấu hình augmentation so sánh.
-    \item Kết quả và phân tích.
-\end{itemize}
+
+Phụ lục này kiểm chứng đóng góp của data augmentation trên cấu hình mạnh nhất của thí nghiệm chính là ViT-S/8 pretrained. Nhóm huấn luyện lại mô hình này trên $100\%$ dữ liệu ($45{,}000$ ảnh train) với $3$ seed ($0, 1, 2$) trong hai điều kiện: giữ nguyên pipeline augmentation ở Bảng~\ref{tab:augmentation}, và bỏ hoàn toàn augmentation, chỉ giữ \texttt{Resize} về $32\times32$ cùng \texttt{Normalize}. Mọi siêu tham số khác (bộ tối ưu, tốc độ học, batch size, scheduler, early stopping) được giữ nguyên, nên khác biệt duy nhất giữa hai điều kiện là phép biến đổi trên tập train.
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \caption{Ảnh hưởng của data augmentation trên ViT-S/8 pretrained ở $100\%$ dữ liệu (trung bình $\pm$ độ lệch chuẩn mẫu của $3$ seed). Epoch tốt nhất là epoch đạt validation accuracy cao nhất.}
+    \label{tab:ablation}
+    \begin{tabular}{lcccc}
+        \toprule
+        Điều kiện          & \makecell[c]{Valid acc\\(\%)} & \makecell[c]{Test acc\\(\%)} & \makecell[c]{Epoch\\tốt nhất} & \makecell[c]{Thời gian\\/epoch (s)} \\
+        \midrule
+        Có augmentation    & $77.96 \pm 1.11$              & $77.47 \pm 0.67$             & $22.7 \pm 2.5$                & $16.89 \pm 0.03$                    \\
+        Không augmentation & $77.23 \pm 0.46$              & $76.88 \pm 0.46$             & $12.7 \pm 7.4$                & $16.88 \pm 0.15$                    \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{Kết quả.}
+Bỏ augmentation làm test accuracy giảm từ $77.47\%$ xuống $76.88\%$, tức giảm $0.59$ điểm phần trăm. Mức chênh lệch này nhỏ và nằm trong khoảng một độ lệch chuẩn, nhưng có chiều hướng nhất quán: ở cả ba seed, cấu hình có augmentation đều cao hơn cấu hình không augmentation ($77.64$ so với $77.10$; $76.73$ so với $76.35$; $78.03$ so với $77.20$). Trên validation, khoảng cách tương ứng là $0.73$ điểm ($77.96\%$ so với $77.23\%$).
+
+\paragraph{Phân tích.}
+Hai quan sát bổ sung cho thấy augmentation tác động chủ yếu tới quá trình tối ưu hơn là dung lượng mô hình. Thứ nhất, khi không có augmentation, validation accuracy đạt đỉnh rất sớm, trung bình ở epoch $12.7$ (riêng ba seed là $21$, $10$ và $7$), trong khi có augmentation đỉnh xuất hiện muộn hơn nhiều, trung bình ở epoch $22.7$ ($23$, $25$ và $20$). Điều này phù hợp với việc augmentation làm chậm overfitting và kéo dài giai đoạn mô hình còn cải thiện được. Thứ hai, thời gian mỗi epoch gần như không đổi ($16.88$ so với $16.89$ giây) và không phát sinh tham số mới, nên lợi ích có được gần như miễn phí về chi phí tính toán.
+
+Mức cải thiện khiêm tốn có thể giải thích bởi hai yếu tố. Trọng số DINO pretrained đã mang lại đặc trưng mạnh và ổn định, còn $100\%$ dữ liệu CIFAR-100 tương đối dư thừa so với $21.4$M tham số, nên vai trò điều chuẩn của augmentation bị giảm bớt. Nhóm kỳ vọng khoảng cách sẽ rõ hơn ở chế độ ít dữ liệu ($1\%$--$10\%$), nơi overfitting xuất hiện sớm hơn; việc mở rộng ablation sang các mức dữ liệu này là hướng tiếp theo.
 
 \section{Bảng phân công và mức độ đóng góp}
-\begin{itemize}
-    \item Công việc và tỉ lệ đóng góp (\%) của từng thành viên.
-\end{itemize}
+\label{app:contribution}
+
+Bảng~\ref{tab:contribution} tổng hợp công việc và tỉ lệ đóng góp (\%) của hai thành viên trong nhóm. Cả hai thành viên cùng lập trình và cùng chạy thí nghiệm, mỗi người phụ trách một nhánh kiến trúc xuyên suốt từ mã nguồn đến kết quả, đồng thời chia sẻ phần đánh giá và cùng viết báo cáo.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Phân công công việc và mức độ đóng góp của từng thành viên.}
+    \label{tab:contribution}
+    \begin{tabular}{>{\raggedright\arraybackslash}p{3cm}>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{6.2cm}c}
+        \toprule
+        Thành viên       & MSHV    & Công việc                                                                                                                                                                                                                                                                       & Đóng góp (\%) \\
+        \midrule
+        Lê Hữu Trọng     & 2470578 & Lập trình baseline logistic và ResNet-34 (scratch, pretrained); chạy $21$ thí nghiệm của hai mô hình này trên mọi tỉ lệ dữ liệu; cài đặt Grad-CAM và hình trực quan hóa dự đoán; phân tích thời gian mỗi epoch; viết báo cáo phần kiến trúc, thí nghiệm và phân tích định tính. & 50            \\
+        Phạm Đức Duy Anh & 2470748 & Lập trình ViT-S/8 (scratch, pretrained); xây dựng dataset CIFAR-100, sinh cấu hình và script đánh giá test; chạy $14$ thí nghiệm của ViT-S/8; cài đặt attention rollout; viết báo cáo phần dữ liệu, phần kiến trúc, đánh giá và tổng hợp số liệu.                               & 50            \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Hai thành viên cùng tham gia lập trình và chạy thí nghiệm, kiểm tra chéo kết quả và hoàn thiện báo cáo. Tổng mức độ đóng góp là $100\%$.
 
 \section{Khai báo sử dụng công cụ AI}
+\label{app:ai-usage}
+
+Trong quá trình thực hiện bài tập lớn, nhóm có sử dụng các công cụ AI hỗ trợ lập trình và soạn thảo tài liệu nhằm tăng tốc độ triển khai. Các hỗ trợ chủ yếu gồm:
+
 \begin{itemize}
-    \item Công cụ nào, dùng cho phần nào.
+    \item \textbf{Hỗ trợ lập trình:} gợi ý cấu trúc mã nguồn, sinh khung xử lý ban đầu và hỗ trợ gỡ lỗi trong quá trình phát triển.
+    \item \textbf{Kiểm tra chất lượng mã:} hỗ trợ rà soát lỗi kiểu, định dạng và quy tắc mã nguồn của dự án.
+    \item \textbf{Soạn thảo báo cáo:} hỗ trợ trình bày và định dạng một số nội dung, bảng biểu bằng LaTeX.
+    \item \textbf{Kiểm thử:} hỗ trợ tạo các trường hợp kiểm thử cơ bản cho mã nguồn.
 \end{itemize}
 
+Toàn bộ kết quả số liệu, số liệu so sánh giữa các mô hình và kết luận khoa học đều do nhóm tự xác minh trên kết quả chạy thực tế. Nội dung AI sinh ra đều được nhóm đọc, chỉnh sửa và xác nhận trước khi đưa vào báo cáo.
+
 \section{Khả năng tái lập}
-\begin{itemize}
-    \item Link repo, môi trường (Python, thư viện), hướng dẫn chạy lại, file config, seed.
-\end{itemize}
+\label{app:repro}
+
+Toàn bộ mã nguồn, cấu hình thực nghiệm và hướng dẫn chi tiết được lưu trữ tại kho lưu trữ GitHub của nhóm: \url{https://github.com/tronglh241/co5175_mla}, với hướng dẫn đầy đủ trong tệp \texttt{README.md}. Tất cả thực nghiệm đều được cài đặt seed cố định, cấu hình qua tệp YAML và lưu trạng thái bộ sinh số ngẫu nhiên cùng checkpoint để bảo đảm khả năng tái lập.
+
+Nhờ quản lý tập trung tham số trong các tệp YAML dưới thư mục \texttt{configs/}, cố định seed và lưu trạng thái bộ sinh số ngẫu nhiên cùng checkpoint, nhóm bảo đảm các kết quả thực nghiệm có thể tái lập đầy đủ theo đúng quy trình trong \texttt{README.md}.
 
 \newpage
 \addcontentsline{toc}{section}{Tài liệu tham khảo}

@@ -13,7 +13,7 @@ RUN EXISTING=$(getent passwd ${UID} | cut -d: -f1 || true); \
         useradd -m -u ${UID} -g ${GID} -s /bin/bash ${UNAME}; \
     fi
 
-RUN tlmgr update --self && tlmgr install minted placeins latexindent latexmk
+RUN tlmgr update --self && tlmgr install minted placeins latexindent latexmk makecell
 
 RUN apt update && apt install -y --no-install-recommends python3-pip \
     && rm -rf /var/lib/apt/lists/* \

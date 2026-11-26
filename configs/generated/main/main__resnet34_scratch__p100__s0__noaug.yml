@@ -2,8 +2,8 @@ seed:
   module: handlers.seed
   name: Seed
   kwargs:
-    seed: 42
-    deterministic: True
+    seed: 0
+    deterministic: true
 
 rng:
   module: handlers.rng
@@ -20,19 +20,22 @@ data:
         kwargs:
           root: "'data/'"
           split: "'train'"
+          download: true
+          transform: |-
+            transforms.Compose([
+                transforms.Resize(32, interpolation=transforms.InterpolationMode.BICUBIC),
+                transforms.ToTensor(),
+                transforms.Normalize((0.485, 0.456, 0.406), (0.229, 0.224, 0.225)),
+            ])
           percentage: 100
           val_fraction: 0.1
+          seed: 0
           max_samples: null
-          seed: 42
-          download: True
-          transform: 'transforms.Compose([
-            transforms.RandomCrop(32, padding=4),
-            transforms.RandomHorizontalFlip(),
-            transforms.ToTensor(),
-            transforms.Normalize((0.5072, 0.4867, 0.4412), (0.2675, 0.2566, 0.2763)),
-          ])'
-      shuffle: True
-      batch_size: 64
+      shuffle: true
+      num_workers: 2
+      pin_memory: true
+      persistent_workers: true
+      batch_size: 256
 
   train_eval:
     module: torch.utils.data
@@ -44,17 +47,22 @@ data:
         kwargs:
           root: "'data/'"
           split: "'train'"
+          download: true
+          transform: |-
+            transforms.Compose([
+                transforms.Resize(32, interpolation=transforms.InterpolationMode.BICUBIC),
+                transforms.ToTensor(),
+                transforms.Normalize((0.485, 0.456, 0.406), (0.229, 0.224, 0.225)),
+            ])
           percentage: 100
           val_fraction: 0.1
-          max_samples: null
-          seed: 42
-          download: True
-          transform: 'transforms.Compose([
-            transforms.ToTensor(),
-            transforms.Normalize((0.5072, 0.4867, 0.4412), (0.2675, 0.2566, 0.2763)),
-          ])'
-      shuffle: False
-      batch_size: 64
+          seed: 0
+          max_samples: 5000
+      shuffle: false
+      num_workers: 2
+      pin_memory: true
+      persistent_workers: true
+      batch_size: 256
 
   valid:
     module: torch.utils.data
@@ -66,31 +74,39 @@ data:
         kwargs:
           root: "'data/'"
           split: "'valid'"
+          download: true
+          transform: |-
+            transforms.Compose([
+                transforms.Resize(32, interpolation=transforms.InterpolationMode.BICUBIC),
+                transforms.ToTensor(),
+                transforms.Normalize((0.485, 0.456, 0.406), (0.229, 0.224, 0.225)),
+            ])
           percentage: 100
           val_fraction: 0.1
+          seed: 0
           max_samples: null
-          seed: 42
-          download: True
-          transform: 'transforms.Compose([
-            transforms.ToTensor(),
-            transforms.Normalize((0.5072, 0.4867, 0.4412), (0.2675, 0.2566, 0.2763)),
-          ])'
-      shuffle: False
-      batch_size: 64
+      shuffle: false
+      num_workers: 2
+      pin_memory: true
+      persistent_workers: true
+      batch_size: 256
 
 model:
-  module: torchvision.models
-  name: MobileNetV2
+  module: models.resnet34
+  name: ResNet34
   kwargs:
     num_classes: 100
+    pretrained: false
 
 optimizer:
   module: torch.optim
-  name: SGD
+  name: AdamW
   kwargs:
     params: model.parameters()
-    lr: 0.01
-    momentum: 0.9
+    lr: 0.001
+    weight_decay: 0.01
+    betas: [0.9, 0.999]
+    eps: 1e-08
 
 loss_fn:
   module: flame.loss
@@ -101,7 +117,7 @@ loss_fn:
       name: CrossEntropyLoss
 
 engine:
-  module: handlers.trainer
+  module: engine.trainer
   name: Trainer.factory
   kwargs:
     model: model
@@ -109,14 +125,15 @@ engine:
     optimizer: optimizer
     loss_fn: loss_fn
     device: "'cuda'"
-    max_epochs: 100
-    max_grad_norm: 1.0
+    max_epochs: 200
+    max_grad_norm: None
 
 timer:
   module: ignite.handlers
   name: Timer
   kwargs:
-    average: False
+    average: false
+  event: null
   function: attach
   akwargs:
     engine: engine
@@ -162,23 +179,28 @@ metrics:
       accuracy:
         module: ignite.metrics
         name: Accuracy
-      precision:
-        module: ignite.metrics
-        name: Precision
-        kwargs:
-          average: True
 
 lr_scheduler:
   module: ignite.handlers.param_scheduler
-  name: LRScheduler
+  name: ReduceLROnPlateauScheduler
   kwargs:
-    lr_scheduler:
-      module: torch.optim.lr_scheduler
-      name: StepLR
-      kwargs:
-        optimizer: optimizer
-        step_size: 3
-        gamma: 0.8
+    optimizer: optimizer
+    metric_name: "'loss'"
+    mode: "'min'"
+    factor: 0.1
+    patience: 10
+  engine: evaluators.valid
+  event: Events.EPOCH_COMPLETED
+
+early_stopping:
+  module: flame.handlers
+  name: EarlyStopping
+  kwargs:
+    patience: 20
+    score_name: "'loss'"
+    mode: "'min'"
+    trainer: engine
+    evaluator: evaluators.valid
   event: Events.EPOCH_COMPLETED
 
 logging:
@@ -195,7 +217,7 @@ logging:
     module: flame.handlers
     name: Tensorboard
     kwargs:
-      log_dir: "'logs/'"
+      log_dir: "'logs/main__resnet34_scratch__p100__s0__noaug'"
       logger_handlers:
         - engine: engine
           event_name: Events.EPOCH_COMPLETED
@@ -204,6 +226,7 @@ logging:
             name: OptimizerParamsHandler
             kwargs:
               optimizer: optimizer
+
         - engine: engine
           event_name: Events.ITERATION_COMPLETED
           log_handler:
@@ -212,6 +235,7 @@ logging:
             kwargs:
               tag: "'training'"
               output_transform: "lambda loss: {'loss': loss}"
+
         - engine: evaluators.train
           event_name: Events.EPOCH_COMPLETED
           log_handler:
@@ -221,6 +245,7 @@ logging:
               tag: "'evaluation/train'"
               metric_names: "'all'"
               global_step_transform: global_step_from_engine(engine, Events.EPOCH_COMPLETED)
+
         - engine: evaluators.valid
           event_name: Events.EPOCH_COMPLETED
           log_handler:
@@ -230,6 +255,7 @@ logging:
               tag: "'evaluation/valid'"
               metric_names: "'all'"
               global_step_transform: global_step_from_engine(engine, Events.EPOCH_COMPLETED)
+
         - engine: engine
           event_name: Events.EPOCH_COMPLETED
           log_handler:
@@ -238,17 +264,6 @@ logging:
             kwargs:
               timer: timer
               tag: "'training/epoch_time'"
-
-early_stopping:
-  module: flame.handlers
-  name: EarlyStopping
-  kwargs:
-    patience: 5
-    score_name: "'accuracy'"
-    mode: "'max'"
-    trainer: engine
-    evaluator: evaluators.valid
-  event: Events.EPOCH_COMPLETED
 
 checkpoint:
   loader:
@@ -264,14 +279,13 @@ checkpoint:
       engine: engine
       event: Events.EPOCH_COMPLETED
       modules:
+        - "'rng'"
         - "'model'"
-        - "'engine'"
         - "'optimizer'"
-        - "'early_stopping'"
+        - "'engine'"
         - "'lr_scheduler'"
         - "'checkpoint.best'"
-        - "'rng'"
-      dirname: "'checkpoints/'"
+      dirname: "'checkpoints/main__resnet34_scratch__p100__s0__noaug'"
       n_saved: 1
       global_step_transform: global_step_from_engine(engine, Events.EPOCH_COMPLETED)
       loader: checkpoint.loader
@@ -284,7 +298,7 @@ checkpoint:
       event: Events.EPOCH_COMPLETED
       modules:
         - "'model'"
-      dirname: "'checkpoints/'"
+      dirname: "'checkpoints/main__resnet34_scratch__p100__s0__noaug'"
       score_name: "'accuracy'"
       mode: "'max'"
       n_saved: 1
@@ -296,6 +310,7 @@ checkpoint:
     name: ConfigBackup
     kwargs:
       backup_checkpoint: checkpoint.backup
+
 
 extralibs:
   transforms: torchvision.transforms

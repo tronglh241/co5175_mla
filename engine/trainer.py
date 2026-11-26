@@ -59,24 +59,11 @@ def _training_step(
 
 
 class Trainer(FlameTrainer):
-    def __init__(
-        self,
-        *args: Any,
-        max_iters: int | None = None,
-        **kwargs: Any,
-    ) -> None:
-        super().__init__(
-            *args,
-            **kwargs,
-        )
-        self.max_iters = max_iters
-
     def run(self) -> None:
         IgniteEngine.run(
             self,
             data=self.data,
             max_epochs=self.max_epochs,
-            max_iters=self.max_iters,
         )
 
     @staticmethod
@@ -87,12 +74,8 @@ class Trainer(FlameTrainer):
         loss_fn: Callable | Module,
         device: str | torch.device = 'cuda',
         max_epochs: int | None = None,
-        max_iters: int | None = None,
         max_grad_norm: float | None = None,
     ) -> 'Trainer':
-        if max_epochs is not None and max_iters is not None:
-            raise ValueError('max_epochs and max_iters are mutually exclusive')
-
         if max_grad_norm is not None and max_grad_norm <= 0:
             raise ValueError('max_grad_norm must be positive or None')
 
@@ -114,5 +97,4 @@ class Trainer(FlameTrainer):
             process_function=update,
             device=device,
             max_epochs=max_epochs,
-            max_iters=max_iters,
         )

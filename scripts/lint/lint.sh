@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../.."
 paths=()
 
 if [ "$#" -eq 0 ]; then
-  for p in datasets handlers models scripts tests; do
+  for p in datasets engine handlers models scripts tests; do
     if [ -d "$p" ] && [ -n "$(find "$p" -type f \( -name '*.py' -o -name '*.pyi' \) -print -quit)" ]; then
       paths+=("$p")
     fi

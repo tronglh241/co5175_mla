@@ -76,7 +76,6 @@ def test_rendered_smoke_config() -> None:
     assert 'transform: |-' in rendered
     assert '\\n' not in rendered
     assert config['engine']['kwargs']['max_epochs'] == 2
-    assert 'max_iters' not in config['engine']['kwargs']
     assert 'epoch_length' not in config['engine']['kwargs']
     assert config['data']['train']['kwargs']['batch_size'] == 16
     assert config['data']['train']['kwargs']['shuffle'] is True
@@ -162,9 +161,8 @@ def test_smoke_files_parse() -> None:
             config = CfgNode.load_cfg(file)
 
         assert config.engine.kwargs.max_epochs == 2
-        assert 'max_iters' not in config.engine.kwargs
         assert 'epoch_length' not in config.engine.kwargs
-        assert config.engine.module == 'handlers.trainer'
+        assert config.engine.module == 'engine.trainer'
         assert config.seed.kwargs.deterministic is True
 
 
