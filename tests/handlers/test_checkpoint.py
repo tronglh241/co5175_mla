@@ -225,7 +225,7 @@ def test_backup_checkpoint_touches_when_source_missing(tmp_path: Path) -> None:
 
 
 def test_train_config_uses_custom_checkpoint_handlers() -> None:
-    with (CONFIG_ROOT / 'train.yml').open() as file:
+    with (CONFIG_ROOT / 'generated' / 'main' / 'main__resnet34_scratch__p100__s0.yml').open() as file:
         config = CfgNode.load_cfg(file)
 
     keys = list(config.checkpoint)

@@ -5,6 +5,7 @@ cd "$(dirname "$0")/../.."
 
 texfiles=(
   reports/report.tex
+  reports/slides.tex
 )
 
 if [ "$#" -gt 0 ]; then

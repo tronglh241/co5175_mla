@@ -27,8 +27,10 @@ EXPERIMENT_PATTERN = re.compile(r'^main__(?P<model>.+)__p(?P<fraction>\d+)__s(?P
 
 def _parse_experiment_id(
     experiment_id: str,
+    suffix: str = '',
 ) -> tuple[str, int, int]:
-    match = EXPERIMENT_PATTERN.match(experiment_id)
+    base_id = experiment_id.removesuffix(suffix)
+    match = EXPERIMENT_PATTERN.match(base_id)
 
     if match is None:
         raise ValueError(f'invalid experiment id: {experiment_id}')
@@ -38,6 +40,21 @@ def _parse_experiment_id(
         int(match.group('fraction')),
         int(match.group('seed')),
     )
+
+
+def _config_paths(
+    configs: Path,
+    suffix: str,
+) -> list[Path]:
+    candidates = sorted(configs.glob(f'main__*{suffix}.yml'))
+
+    return [
+        path
+        for path in candidates
+        if EXPERIMENT_PATTERN.fullmatch(
+            path.stem.removesuffix(suffix),
+        )
+    ]
 
 
 def _latest_dir(
@@ -114,9 +131,13 @@ def _evaluate(
     checkpoints_root: Path,
     device: str,
     batch_size: int | None,
+    suffix: str = '',
 ) -> dict[str, Any]:
     experiment_id = config_path.stem
-    model_name, fraction, seed = _parse_experiment_id(experiment_id)
+    model_name, fraction, seed = _parse_experiment_id(
+        experiment_id,
+        suffix,
+    )
     run_dir = _latest_dir(checkpoints_root / experiment_id)
     checkpoint_path = _best_checkpoint(run_dir)
 
@@ -294,6 +315,11 @@ def main() -> None:
         help='directory containing main configs',
     )
     parser.add_argument(
+        '--suffix',
+        default='',
+        help='only evaluate configs ending with this suffix (e.g. __noaug)',
+    )
+    parser.add_argument(
         '--checkpoints',
         type=Path,
         default=ROOT / 'checkpoints',
@@ -302,7 +328,7 @@ def main() -> None:
     parser.add_argument(
         '--output',
         type=Path,
-        default=ROOT / 'results' / 'test_accuracy.csv',
+        default=None,
         help='output CSV path',
     )
     parser.add_argument(
@@ -335,13 +361,18 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    output = args.output or ROOT / 'results' / f'test_accuracy{args.suffix}.csv'
+
     if args.from_csv is not None:
         rows = _read_csv(args.from_csv)
     else:
         if args.config is not None:
             config_paths = [args.config]
         else:
-            config_paths = sorted(args.configs.glob('main__*.yml'))
+            config_paths = _config_paths(
+                args.configs,
+                args.suffix,
+            )
 
         rows = []
 
@@ -351,19 +382,20 @@ def main() -> None:
                 args.checkpoints,
                 args.device,
                 args.batch_size,
+                args.suffix,
             )
             rows.append(row)
             print(f'{row["model"]} p{row["fraction"]} s{row["seed"]}: {row["test_accuracy"]:.2f}')
 
         _write_csv(
             rows,
-            args.output,
+            output,
         )
 
     _print_aggregate(rows)
 
     if not args.no_plot:
-        plot_path = args.plot or args.output.with_suffix('.pdf')
+        plot_path = args.plot or output.with_suffix('.pdf')
         _plot(
             rows,
             plot_path,

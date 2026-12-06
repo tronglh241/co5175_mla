@@ -71,7 +71,7 @@ def test_timer_pause_excludes_later_epoch_completed_handlers() -> None:
 def test_train_configs_attach_timer_before_evaluators() -> None:
     checked = 0
 
-    for path in sorted(CONFIG_ROOT.glob('train*.yml')):
+    for path in sorted((CONFIG_ROOT / 'generated' / 'main').glob('main__*.yml')):
         with path.open() as file:
             config = CfgNode.load_cfg(file)
 

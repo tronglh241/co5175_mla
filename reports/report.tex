@@ -715,7 +715,7 @@ Nhóm đối chiếu độ chính xác ở mức $100\%$ dữ liệu với chi p
 \end{table}
 
 \paragraph{Chi phí tính toán.}
-Hai kiến trúc mạng nơ-ron sâu có số tham số gần tương đương ở mức $21.34$ triệu và $21.41$ triệu, nhưng thời gian huấn luyện mỗi epoch lại xấp xỉ nhau. Cụ thể, ViT-S/8 chậm hơn ResNet-34 chỉ khoảng $7\%$, với $16.86$ giây so với $15.79$ giây ở chế độ scratch và $16.89$ giây so với $15.77$ giây ở chế độ pretrained. Tỉ lệ thời gian thực thi xấp xỉ $1.07$ lần chênh lệch đáng kể so với tỉ lệ FLOPs xấp xỉ $4.8$ lần. Điều này cho thấy số lượng FLOPs không phản ánh trực tiếp độ trễ thực tế trên phần cứng do ViT-S/8 tận dụng hiệu quả hơn các phép nhân ma trận trên GPU. Với cùng một kiến trúc, chế độ scratch và pretrained có số tham số và FLOPs giống hệt nhau nên quá trình tiền huấn luyện không làm tăng chi phí suy luận.
+Hai kiến trúc mạng nơ-ron sâu có số tham số gần tương đương ở mức $21.34$ triệu và $21.41$ triệu, nhưng thời gian huấn luyện mỗi epoch lại xấp xỉ nhau. Cụ thể, ViT-S/8 chậm hơn ResNet-34 chỉ khoảng $7\%$, với $16.86$ giây so với $15.79$ giây ở chế độ scratch và $16.89$ giây so với $15.77$ giây ở chế độ pretrained. Tỉ lệ thời gian thực thi xấp xỉ $1.07$ lần chênh lệch đáng kể so với tỉ lệ FLOPs xấp xỉ $4.8$ lần. Điều này cho thấy số lượng FLOPs không phản ánh trực tiếp độ trễ thực tế trên phần cứng do ViT-S/8 tận dụng hiệu quả hơn các phép nhân ma trận trên GPU. Với cùng một kiến trúc, chế độ scratch và pretrained có số tham số và FLOPs giống hệt nhau nên quá trình tiền huấn luyện không làm tăng chi phí suy luận. Thời gian mỗi epoch của hai mô hình sâu ở trên bao gồm cả augmentation; với ResNet-34, bỏ augmentation giảm thời gian này từ $15.79$ xuống $9.35$ giây (Phụ lục~\ref{app:ablation}), cho thấy các phép biến đổi ảnh chiếm một phần đáng kể thời gian huấn luyện của CNN.
 
 \paragraph{Đối chiếu accuracy và chi phí.}
 Ở chế độ scratch, ViT-S/8 vừa tiêu tốn nhiều FLOPs hơn vừa có độ chính xác thấp hơn ResNet-34 tới $31.72$ điểm phần trăm, do đó bị ResNet-34 vượt trội cả về hiệu năng lẫn chi phí tính toán. Ở chế độ pretrained, ViT-S/8 đạt độ chính xác cao hơn ResNet-34 $17.45$ điểm phần trăm và có số FLOPs gấp khoảng $4.8$ lần, nhưng thời gian mỗi epoch gần như tương đương ở mức $16.89$ giây và $15.77$ giây. Sự chênh lệch này tạo ra một đánh đổi rõ rệt giữa độ chính xác và chi phí tính toán thay vì ưu thế tuyệt đối ở mọi mặt. Baseline Logistic regression có chi phí tính toán rất thấp nhưng chỉ đạt độ chính xác $17.17\%$. Trong toàn bộ khảo sát, cấu hình nổi bật trên biên đánh đổi giữa độ chính xác và chi phí là ViT-S/8 pretrained khi đạt độ chính xác cao nhất $77.47\%$ mà thời gian mỗi epoch chỉ cao hơn ResNet-34 pretrained khoảng $7\%$.
@@ -727,7 +727,7 @@ Hai kiến trúc mạng nơ-ron sâu có số tham số gần tương đương �
 \subsection{Kết luận}
 \label{sec:conclusion-answers}
 
-Nhóm so sánh năm cấu hình mô hình gồm baseline logistic regression cùng ResNet-34 và ViT-S/8 ở hai chế độ scratch và pretrained qua bốn câu hỏi nghiên cứu:
+Nhóm so sánh năm cấu hình mô hình gồm baseline logistic regression cùng ResNet-34 và ViT-S/8 ở hai chế độ scratch và pretrained, và rút ra bốn phát hiện chính:
 
 \begin{itemize}
     \item \textbf{Khoảng cách CNN--ViT theo lượng dữ liệu:} Ở chế độ scratch, ResNet-34 vượt ViT-S/8 ở mọi mức dữ liệu, tăng từ $+1.65$ điểm ở $1\%$ lên $+31.72$ điểm ở $100\%$ (Bảng~\ref{tab:arch-gap}), cho thấy thiên kiến quy nạp của tích chập giúp học từ đầu tốt hơn. Ngược lại, ở chế độ pretrained, ViT-S/8 vượt ResNet-34 khoảng $17$--$20$ điểm ở mọi mức dữ liệu và khoảng cách này gần như không giảm khi tăng dữ liệu.
@@ -741,7 +741,7 @@ Tóm lại, không có kiến trúc nào vượt trội hoàn toàn trong mọi 
 \subsection{Hạn chế}
 \label{subsec:limitations}
 
-Thực nghiệm của nhóm cũng còn một số hạn chế. Thứ nhất, ở các tỉ lệ dữ liệu $1\%$, $5\%$, $10\%$ và $50\%$, nhóm chỉ chạy một seed nên chưa đánh giá được độ lệch chuẩn giữa các lần chạy, trong khi giá trị trung bình và độ lệch chuẩn mẫu qua ba seed mới được thực hiện ở mức $100\%$ dữ liệu. Thứ hai, toàn bộ khảo sát mới dừng lại trên tập dữ liệu CIFAR-100 với độ phân giải nhỏ $32\times32$, do đó khả năng khái quát hóa của các kết luận sang các tập dữ liệu khác hoặc ảnh có độ phân giải cao hơn chưa được kiểm chứng trực tiếp. Cuối cùng, cấu hình ViT-S/8 pretrained sử dụng trọng số tự giám sát DINO còn ResNet-34 pretrained sử dụng trọng số huấn luyện có giám sát trên ImageNet, nên sự so sánh giữa hai mô hình ở chế độ tiền huấn luyện chưa hoàn toàn đồng nhất về phương thức tiền huấn luyện. Ngoài ra, ablation augmentation chỉ được thực hiện ở mức $100\%$ dữ liệu và trên một kiến trúc, nên chưa cho biết lợi ích của augmentation trong chế độ ít dữ liệu.
+Thực nghiệm của nhóm cũng còn một số hạn chế. Thứ nhất, ở các tỉ lệ dữ liệu $1\%$, $5\%$, $10\%$ và $50\%$, nhóm chỉ chạy một seed nên chưa đánh giá được độ lệch chuẩn giữa các lần chạy, trong khi giá trị trung bình và độ lệch chuẩn mẫu qua ba seed mới được thực hiện ở mức $100\%$ dữ liệu. Thứ hai, toàn bộ khảo sát mới dừng lại trên tập dữ liệu CIFAR-100 với độ phân giải nhỏ $32\times32$, do đó khả năng khái quát hóa của các kết luận sang các tập dữ liệu khác hoặc ảnh có độ phân giải cao hơn chưa được kiểm chứng trực tiếp. Cuối cùng, cấu hình ViT-S/8 pretrained sử dụng trọng số tự giám sát DINO còn ResNet-34 pretrained sử dụng trọng số huấn luyện có giám sát trên ImageNet, nên sự so sánh giữa hai mô hình ở chế độ tiền huấn luyện chưa hoàn toàn đồng nhất về phương thức tiền huấn luyện. Ngoài ra, ablation augmentation chỉ được thực hiện ở mức $100\%$ dữ liệu và trên ResNet-34 scratch, nên chưa cho biết lợi ích của augmentation trong chế độ ít dữ liệu cũng như trên ViT-S/8.
 
 % ---------------------------------------------------------------
 \appendix
@@ -749,30 +749,32 @@ Thực nghiệm của nhóm cũng còn một số hạn chế. Thứ nhất, ở
 \section{Ablation: data augmentation}
 \label{app:ablation}
 
-Phụ lục này kiểm chứng đóng góp của data augmentation trên cấu hình mạnh nhất của thí nghiệm chính là ViT-S/8 pretrained. Nhóm huấn luyện lại mô hình này trên $100\%$ dữ liệu ($45{,}000$ ảnh train) với $3$ seed ($0, 1, 2$) trong hai điều kiện: giữ nguyên pipeline augmentation ở Bảng~\ref{tab:augmentation}, và bỏ hoàn toàn augmentation, chỉ giữ \texttt{Resize} về $32\times32$ cùng \texttt{Normalize}. Mọi siêu tham số khác (bộ tối ưu, tốc độ học, batch size, scheduler, early stopping) được giữ nguyên, nên khác biệt duy nhất giữa hai điều kiện là phép biến đổi trên tập train.
+Phụ lục này kiểm chứng đóng góp của data augmentation trên ResNet-34 scratch, mô hình mạnh nhất trong nhóm huấn luyện từ đầu ở mức $100\%$ dữ liệu và là cấu hình mà augmentation được kỳ vọng có vai trò rõ nhất. Nhóm huấn luyện lại mô hình này trên $100\%$ dữ liệu ($45{,}000$ ảnh train) với $3$ seed ($0, 1, 2$) trong hai điều kiện: giữ nguyên pipeline augmentation ở Bảng~\ref{tab:augmentation}, và bỏ hoàn toàn augmentation, chỉ giữ \texttt{Resize} về $32\times32$ cùng \texttt{Normalize}. Mọi siêu tham số khác (bộ tối ưu, tốc độ học, batch size, scheduler, early stopping) được giữ nguyên, nên khác biệt duy nhất giữa hai điều kiện là phép biến đổi trên tập train.
 
 \begin{table}[htbp]
     \centering
     \small
-    \caption{Ảnh hưởng của data augmentation trên ViT-S/8 pretrained ở $100\%$ dữ liệu (trung bình $\pm$ độ lệch chuẩn mẫu của $3$ seed). Epoch tốt nhất là epoch đạt validation accuracy cao nhất.}
+    \caption{Ảnh hưởng của data augmentation trên ResNet-34 scratch ở $100\%$ dữ liệu (trung bình $\pm$ độ lệch chuẩn mẫu của $3$ seed). Epoch tốt nhất là epoch đạt validation accuracy cao nhất.}
     \label{tab:ablation}
     \begin{tabular}{lcccc}
         \toprule
         Điều kiện          & \makecell[c]{Valid acc\\(\%)} & \makecell[c]{Test acc\\(\%)} & \makecell[c]{Epoch\\tốt nhất} & \makecell[c]{Thời gian\\/epoch (s)} \\
         \midrule
-        Có augmentation    & $77.96 \pm 1.11$              & $77.47 \pm 0.67$             & $22.7 \pm 2.5$                & $16.89 \pm 0.03$                    \\
-        Không augmentation & $77.23 \pm 0.46$              & $76.88 \pm 0.46$             & $12.7 \pm 7.4$                & $16.88 \pm 0.15$                    \\
+        Có augmentation    & $53.55 \pm 0.80$              & $54.32 \pm 0.12$             & $31.3 \pm 1.5$                & $15.79 \pm 0.19$                    \\
+        Không augmentation & $43.97 \pm 0.63$              & $44.67 \pm 0.28$             & $22.0 \pm 4.4$                & $9.35 \pm 0.17$                     \\
         \bottomrule
     \end{tabular}
 \end{table}
 
 \paragraph{Kết quả.}
-Bỏ augmentation làm test accuracy giảm từ $77.47\%$ xuống $76.88\%$, tức giảm $0.59$ điểm phần trăm. Mức chênh lệch này nhỏ và nằm trong khoảng một độ lệch chuẩn, nhưng có chiều hướng nhất quán: ở cả ba seed, cấu hình có augmentation đều cao hơn cấu hình không augmentation ($77.64$ so với $77.10$; $76.73$ so với $76.35$; $78.03$ so với $77.20$). Trên validation, khoảng cách tương ứng là $0.73$ điểm ($77.96\%$ so với $77.23\%$).
+Bỏ augmentation làm test accuracy giảm từ $54.32\%$ xuống $44.67\%$, tức giảm $9.65$ điểm phần trăm ($21.6\%$ tương đối). Mức chênh lệch này lớn hơn nhiều lần độ lệch chuẩn và nhất quán ở cả ba seed: cấu hình có augmentation đều cao hơn cấu hình không augmentation ($54.45$ so với $44.72$; $54.21$ so với $44.92$; $54.29$ so với $44.37$). Trên validation, khoảng cách tương ứng là $9.58$ điểm ($53.55\%$ so với $43.97\%$).
 
 \paragraph{Phân tích.}
-Hai quan sát bổ sung cho thấy augmentation tác động chủ yếu tới quá trình tối ưu hơn là dung lượng mô hình. Thứ nhất, khi không có augmentation, validation accuracy đạt đỉnh rất sớm, trung bình ở epoch $12.7$ (riêng ba seed là $21$, $10$ và $7$), trong khi có augmentation đỉnh xuất hiện muộn hơn nhiều, trung bình ở epoch $22.7$ ($23$, $25$ và $20$). Điều này phù hợp với việc augmentation làm chậm overfitting và kéo dài giai đoạn mô hình còn cải thiện được. Thứ hai, thời gian mỗi epoch gần như không đổi ($16.88$ so với $16.89$ giây) và không phát sinh tham số mới, nên lợi ích có được gần như miễn phí về chi phí tính toán.
+Khi không có augmentation, validation accuracy đạt đỉnh sớm hơn rõ rệt, trung bình ở epoch $22.0$ (riêng ba seed là $25$, $24$ và $17$), trong khi có augmentation đỉnh xuất hiện ở epoch $31.3$ ($30$, $31$ và $33$). Điều này phù hợp với việc augmentation làm chậm overfitting và kéo dài giai đoạn mô hình còn cải thiện được trên tập validation.
 
-Mức cải thiện khiêm tốn có thể giải thích bởi hai yếu tố. Trọng số DINO pretrained đã mang lại đặc trưng mạnh và ổn định, còn $100\%$ dữ liệu CIFAR-100 tương đối dư thừa so với $21.4$M tham số, nên vai trò điều chuẩn của augmentation bị giảm bớt. Nhóm kỳ vọng khoảng cách sẽ rõ hơn ở chế độ ít dữ liệu ($1\%$--$10\%$), nơi overfitting xuất hiện sớm hơn; việc mở rộng ablation sang các mức dữ liệu này là hướng tiếp theo.
+Thời gian mỗi epoch cũng giảm từ $15.79$ xuống $9.35$ giây, tức cấu hình không augmentation nhanh hơn $1.69$ lần. Phần chênh lệch này đến từ chi phí CPU của các phép biến đổi ảnh như \texttt{RandomResizedCrop} và \texttt{RandomAffine}, vì mô hình và số FLOPs không đổi. Như vậy, augmentation không miễn phí về thời gian huấn luyện, nhưng đổi lại mang về $9.65$ điểm test accuracy mà không cần thêm tham số.
+
+Kết quả này cho thấy với CNN huấn luyện từ đầu trên CIFAR-100, augmentation là yếu tố quyết định chất lượng mô hình chứ không chỉ là một tinh chỉnh nhỏ.
 
 \section{Bảng phân công và mức độ đóng góp}
 \label{app:contribution}
@@ -785,10 +787,10 @@ Bảng~\ref{tab:contribution} tổng hợp công việc và tỉ lệ đóng gó
     \label{tab:contribution}
     \begin{tabular}{>{\raggedright\arraybackslash}p{3cm}>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{6.2cm}c}
         \toprule
-        Thành viên       & MSHV    & Công việc                                                                                                                                                                                                                                                                       & Đóng góp (\%) \\
+        Thành viên       & MSHV    & Công việc                                                                                                                                                                                                                                                                                                                     & Đóng góp (\%) \\
         \midrule
-        Lê Hữu Trọng     & 2470578 & Lập trình baseline logistic và ResNet-34 (scratch, pretrained); chạy $21$ thí nghiệm của hai mô hình này trên mọi tỉ lệ dữ liệu; cài đặt Grad-CAM và hình trực quan hóa dự đoán; phân tích thời gian mỗi epoch; viết báo cáo phần kiến trúc, thí nghiệm và phân tích định tính. & 50            \\
-        Phạm Đức Duy Anh & 2470748 & Lập trình ViT-S/8 (scratch, pretrained); xây dựng dataset CIFAR-100, sinh cấu hình và script đánh giá test; chạy $14$ thí nghiệm của ViT-S/8; cài đặt attention rollout; viết báo cáo phần dữ liệu, phần kiến trúc, đánh giá và tổng hợp số liệu.                               & 50            \\
+        Lê Hữu Trọng     & 2470578 & Lập trình baseline logistic và ResNet-34 (scratch, pretrained); chạy $21$ thí nghiệm chính của hai mô hình này trên mọi tỉ lệ dữ liệu và $3$ thí nghiệm ablation augmentation; cài đặt Grad-CAM và hình trực quan hóa dự đoán; phân tích thời gian mỗi epoch; viết báo cáo phần kiến trúc, thí nghiệm và phân tích định tính. & 50            \\
+        Phạm Đức Duy Anh & 2470748 & Lập trình ViT-S/8 (scratch, pretrained); xây dựng dataset CIFAR-100, sinh cấu hình và script đánh giá test; chạy $14$ thí nghiệm của ViT-S/8; cài đặt attention rollout; viết báo cáo phần dữ liệu, phần kiến trúc, đánh giá và tổng hợp số liệu.                                                                             & 50            \\
         \bottomrule
     \end{tabular}
 \end{table}

@@ -8,6 +8,7 @@ import pytest
 from scripts.analysis.evaluate_test import (
     _aggregate,
     _best_checkpoint,
+    _config_paths,
     _parse_experiment_id,
     _read_csv,
 )
@@ -20,6 +21,28 @@ def test_parse_experiment_id() -> None:
     assert model == 'vit_s8_scratch'
     assert fraction == 10
     assert seed == 0
+
+
+def test_parse_experiment_id_with_suffix() -> None:
+    model, fraction, seed = _parse_experiment_id(
+        'main__resnet34_scratch__p100__s2__noaug',
+        '__noaug',
+    )
+
+    assert model == 'resnet34_scratch'
+    assert fraction == 100
+    assert seed == 2
+
+
+def test_config_paths_filters_suffix(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / 'main__resnet34_scratch__p100__s0.yml').write_text('')
+    (tmp_path / 'main__resnet34_scratch__p100__s0__noaug.yml').write_text('')
+    (tmp_path / 'main__resnet34_scratch__p100__s0__other.yml').write_text('')
+
+    assert _config_paths(tmp_path, '') == [tmp_path / 'main__resnet34_scratch__p100__s0.yml']
+    assert _config_paths(tmp_path, '__noaug') == [tmp_path / 'main__resnet34_scratch__p100__s0__noaug.yml']
 
 
 def test_parse_string() -> None:

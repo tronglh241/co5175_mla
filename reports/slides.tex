@@ -1,0 +1,246 @@
+\documentclass[aspectratio=169]{beamer}
+
+\usepackage{fontspec}
+\usepackage[vietnamese,provide=*]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{makecell}
+
+\usetheme{Boadilla}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\setbeamertemplate{caption}[numbered]
+
+\definecolor{accent}{HTML}{1F4E79}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{frametitle}{fg=accent}
+\setbeamercolor{title}{fg=accent}
+\setbeamercolor{block title}{bg=accent, fg=white}
+\setbeamercolor{block body}{bg=accent!8}
+
+\setsansfont{Latin Modern Sans}
+\setmonofont{Latin Modern Mono}
+\setbeamerfont{frametitle}{series=\bfseries}
+\setbeamerfont{title}{series=\bfseries}
+
+% ---- Macro tiện ích ----
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+% Khung placeholder cho hình: \figph{rộng}{cao}{mô tả}
+\newcommand{\figph}[3]{%
+  \fbox{\parbox[c][#2][c]{#1}{\centering\color{gray}\footnotesize #3}}}
+
+\title{CNN và Vision Transformer\\trong Phân loại Hình ảnh}
+\author{Lê Hữu Trọng \and Phạm Đức Duy Anh}
+\institute{CO5175 -- Học Máy và Ứng Dụng}
+\date{Tháng 12/2026}
+
+\begin{document}
+
+%==================== SLIDE 1: BÌA ====================
+\begin{frame}[plain]
+    \begin{center}
+        {\small ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH}\\[0.2em]
+        {\small TRƯỜNG ĐẠI HỌC BÁCH KHOA}\\[0.6em]
+        \includegraphics[width=1.6cm]{images/logo.png}\\[0.6em]
+        {\small Học Máy và Ứng Dụng (CO5175)}\\[0.8em]
+        {\Large\bfseries\color{accent} CNN và Vision Transformer\\[0.2em] trong Phân loại Hình ảnh}\\[0.9em]
+        {\small
+            \begin{tabular}{r@{\hspace{0.9em}}c@{\hspace{0.9em}}l}
+                Lê Hữu Trọng     & \textbullet & MSHV: 2470578 \\
+                Phạm Đức Duy Anh & \textbullet & MSHV: 2470748 \\
+            \end{tabular}}\\[0.7em]
+        {\small Tháng 12/2026}
+    \end{center}
+\end{frame}
+
+%==================== SLIDE 2: NỘI DUNG ====================
+\begin{frame}{Nội dung}
+    \vfill
+    \centering
+    \large
+    \begin{tabular}{@{}r@{\hspace{0.9em}}l@{}}
+        1. & Giới thiệu                           \\[0.35em]
+        2. & Mô hình                              \\[0.15em]
+           & \hspace{1.4em}2.1 ResNet             \\[0.15em]
+           & \hspace{1.4em}2.2 Vision Transformer \\[0.35em]
+        3. & Tập dữ liệu                          \\[0.35em]
+        4. & Thí nghiệm                           \\[0.35em]
+        5. & Kết quả                              \\[0.35em]
+        6. & Kết luận                             \\
+    \end{tabular}
+    \vfill
+\end{frame}
+
+%==================== PHẦN NGƯỜI 1 (PLACEHOLDER) ====================
+% ---- Slide 3: Giới thiệu ----
+\begin{frame}{Giới thiệu}
+    \vfill
+\end{frame}
+
+% ---- Slide 4: Mô hình ----
+\begin{frame}{Mô hình}
+    \vfill
+\end{frame}
+
+% ---- Slide 5: Tập dữ liệu ----
+\begin{frame}{Tập dữ liệu}
+    \vfill
+\end{frame}
+
+%==================== PHẦN CỦA BẠN (SLIDE 6--12) ====================
+% ---- Slide 6: Ma trận thực nghiệm ----
+\begin{frame}{Thí nghiệm: ma trận thiết kế}
+    \vfill
+    \centering
+    \begin{table}
+        \centering
+        \large
+        \setlength{\tabcolsep}{8pt}
+        \begin{tabular}{lccccc}
+            \toprule
+            Mô hình              & 1\% & 5\% & 10\% & 50\% & 100\%      \\
+            \midrule
+            Logistic regression  & 1   & 1   & 1    & 1    & \textbf{3} \\
+            ResNet-34 scratch    & 1   & 1   & 1    & 1    & \textbf{3} \\
+            ResNet-34 pretrained & 1   & 1   & 1    & 1    & \textbf{3} \\
+            ViT-S/8 scratch      & 1   & 1   & 1    & 1    & \textbf{3} \\
+            ViT-S/8 pretrained   & 1   & 1   & 1    & 1    & \textbf{3} \\
+            \bottomrule
+        \end{tabular}
+        \caption{Ma trận thực nghiệm.}
+    \end{table}
+    \vfill
+\end{frame}
+
+% ---- Slide 7: Cấu hình huấn luyện ----
+\begin{frame}{Thí nghiệm: cấu hình huấn luyện}
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{6pt}
+    \begin{tabular}{@{}ll@{}}
+        \toprule
+        Thiết lập     & Giá trị                                                                   \\
+        \midrule
+        Optimizer     & AdamW, weight decay $0.01$, batch $256$                                   \\
+        Learning rate & $10^{-3}$ scratch/baseline; $10^{-4}$ pretrained                          \\
+        Số epoch      & tối đa $200$                                                              \\
+        Lịch LR       & ReduceLROnPlateau (patience $10$)                                         \\
+        Dừng sớm      & theo validation loss (patience $20$)                                      \\
+        Checkpoint    & validation accuracy cao nhất                                              \\
+        Augmentation  & \makecell[l]{RandomResizedCrop, lật ngang, RandomAffine\\ (trừ baseline)} \\
+        \bottomrule
+    \end{tabular}\\[0.6em]
+    \begin{minipage}{0.88\textwidth}
+        \begin{block}{Giao thức chung}
+            \begin{itemize}
+                \item Cùng một bộ siêu tham số cho mọi mô hình, cố định trước.
+                \item Chọn checkpoint theo validation accuracy, test accuracy chỉ báo cáo một lần.
+                \item Baseline không dùng augmentation.
+            \end{itemize}
+        \end{block}
+    \end{minipage}
+\end{frame}
+
+% ---- Slide 8: Kết quả chính ----
+\begin{frame}{Kết quả chính}
+    \begin{columns}[c]
+        \column{0.59\textwidth}
+        \begin{table}
+            \centering
+            \footnotesize
+            \setlength{\tabcolsep}{2pt}
+            \begin{tabular}{lccccc}
+                \toprule
+                Mô hình                & 1\%            & 5\%            & 10\%           & 50\%           & 100\%                   \\
+                \midrule
+                Logistic regression    & 6.49           & 10.06          & 12.42          & 15.78          & $17.17\pm0.09$          \\
+                ResNet-34 (scratch)    & 7.35           & 16.12          & 23.36          & 45.04          & $54.32\pm0.12$          \\
+                ResNet-34 (pretrained) & 16.09          & 31.94          & 38.67          & 54.26          & $60.02\pm0.47$          \\
+                ViT-S/8 (scratch)      & 5.70           & 12.25          & 15.84          & 19.62          & $22.60\pm5.94$          \\
+                ViT-S/8 (pretrained)   & \textbf{27.63} & \textbf{49.64} & \textbf{57.32} & \textbf{74.34} & $\mathbf{77.47\pm0.67}$ \\
+                \bottomrule
+            \end{tabular}
+            \caption{Accuracy trên tập test CIFAR-100.}
+        \end{table}
+        \column{0.39\textwidth}
+        \centering
+        \includegraphics[height=4.6cm,keepaspectratio]{images/test_accuracy.pdf}
+    \end{columns}
+\end{frame}
+
+% ---- Slide 9: Grad-CAM và attention ----
+\begin{frame}{Grad-CAM và attention}
+    \vfill
+    \centering
+    \begin{figure}
+        \centering
+        \includegraphics[height=5.9cm,keepaspectratio]{images/gradcam_attention.pdf}
+        \caption{Grad-CAM của ResNet-34 và attention rollout của ViT-S/8.}
+    \end{figure}
+    \vfill
+\end{frame}
+
+% ---- Slide 10: Chi phí tính toán ----
+\begin{frame}{Đánh đổi độ chính xác và chi phí}
+    \centering
+    \begin{table}
+        \centering
+        \normalsize
+        \setlength{\tabcolsep}{8pt}
+        \begin{tabular}{lccc}
+            \toprule
+            Mô hình             & \makecell{Tham số\\(M)} & GFLOPs   & \makecell{Thời gian\\/epoch (s)} \\
+            \midrule
+            Logistic regression & $0.31$                  & $0.0006$ & $6.16$                           \\
+            ResNet-34           & $21.34$                 & $0.15$   & $15.79$                          \\
+            ViT-S/8             & $21.41$                 & $0.72$   & $16.86$                          \\
+            \bottomrule
+        \end{tabular}
+        \caption{Chi phí tính toán ở mức $100\%$ dữ liệu, thời gian đo ở chế độ scratch.}
+    \end{table}
+    \vspace{0.8em}
+    \begin{minipage}{0.82\textwidth}
+        \begin{block}{}
+            ViT pretrained hơn ResNet pretrained $17.45$ điểm, đổi lại tốn $\approx 4.8\times$ FLOPs.
+        \end{block}
+    \end{minipage}
+\end{frame}
+
+% ---- Slide 11: Ablation ----
+\begin{frame}{Ablation}
+    \centering
+    \begin{table}
+        \centering
+        \normalsize
+        \setlength{\tabcolsep}{6pt}
+        \begin{tabular}{lccc}
+            \toprule
+            Mô hình           & Có aug         & Không aug      & $\Delta_{\text{aug}}$ \\
+            \midrule
+            ResNet-34 scratch & $54.32\pm0.12$ & $44.67\pm0.28$ & $9.65\pm0.32$         \\
+            \bottomrule
+        \end{tabular}
+        \caption{Ablation augmentation ở $100\%$ dữ liệu.}
+    \end{table}
+\end{frame}
+
+% ---- Slide 12: Kết luận ----
+\begin{frame}[c]{Kết luận}
+    \begin{itemize}
+        \item Ở dữ liệu nhỏ, việc \textbf{có pretrain} ảnh hưởng đến accuracy nhiều hơn việc chọn CNN hay ViT.
+        \item ViT huấn luyện từ đầu không có lợi thế so với ResNet-34 trong thiết lập này.
+        \item ViT pretrained tốt nhất, đổi lại FLOPs gấp $\approx 4.8\times$.
+    \end{itemize}
+\end{frame}
+
+% ---- Slide 13: Cảm ơn ----
+\begin{frame}[plain]
+    \vspace*{\fill}
+    \vspace*{0.5cm}
+    \centering
+    {\Huge\bfseries\color{accent} Cảm ơn thầy đã lắng nghe!}
+    \vspace*{\fill}
+\end{frame}
+
+\end{document}
