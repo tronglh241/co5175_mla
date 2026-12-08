@@ -150,7 +150,7 @@ Inductive bias đóng vai trò như tri thức tiên nghiệm, thay thế một 
         \midrule
         Đặc trưng học được ban đầu     & Phụ thuộc hoàn toàn vào tập dữ liệu đích                            & Thiên về đặc trưng phân biệt các lớp nhãn ở tập pretrain                                  & Tổng quát, giàu cấu trúc hình học/ngữ cảnh, ít bị bó cứng vào nhãn gốc                       \\
         \midrule
-        Nguy cơ overfitting            & Cao nếu tập đích nhỏ hoặc mô hình lớn (đặc biệt ViT)                & Thấp hơn trên tập nhỏ, nhưng có thể thiên lệch nếu miền dữ liệu đích lệch xa tập pretrain & Thấp; thường chuyển giao tốt trên nhiều miền đa dạng                                         \\
+        Nguy cơ overfitting            & Cao nếu tập đích nhỏ hoặc mô hình lớn (đặc biệt ViT)                & Thấp hơn trên tập nhỏ, nhưng có thể thiên lệch nếu miền dữ liệu đích lệch xa tập pretrain & Thấp, thường chuyển giao tốt trên nhiều miền đa dạng                                         \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -413,12 +413,65 @@ Hai phương pháp đo hai đại lượng khác nhau. Grad-CAM đo mức ảnh 
 
 \subsection{Tập dữ liệu CIFAR-100 và phân tích khám phá (EDA)}
 \label{subsec:dataset}
+
+\paragraph{Mô tả tập dữ liệu.}
+CIFAR-100 gồm $60\,000$ ảnh màu RGB kích thước $32\times32$, chia đều cho $100$ lớp. Các lớp được gom thành $20$ siêu lớp, mỗi siêu lớp gồm $5$ lớp con. Tập dữ liệu được phát hành sẵn thành hai phần: tập train gốc gồm $50\,000$ ảnh ($500$ ảnh/lớp) và tập test gồm $10\,000$ ảnh ($100$ ảnh/lớp). Nhóm chỉ dùng nhãn lớp ($100$ lớp), không dùng nhãn siêu lớp.
+
+\paragraph{Phân tích khám phá.}
+Bảng~\ref{tab:eda} tóm tắt các đặc điểm chính của tập dữ liệu:
 \begin{itemize}
-    \item Mô tả: 100 lớp, 20 superclass, ảnh $32\times32$, chia 45\,000 train / 5\,000 validation, tập test chuẩn.
-    \item EDA: phân phối nhãn, thống kê pixel theo kênh (mean, std), ảnh mẫu theo lớp.
-    \item Số ảnh mỗi lớp ở từng tỉ lệ dữ liệu (1\%, 5\%, 10\%, 50\%, 100\%); cách lấy mẫu stratified, val cố định.
-    \item Tiền xử lý: chuẩn hóa và augmentation.
+    \item \textbf{Phân phối nhãn:} cân bằng ở cả tập train gốc và tập test.
+    \item \textbf{Kích thước ảnh:} mọi ảnh trong tập train gốc và tập test đều đúng $32\times32$, nên không cần bước chuẩn hóa kích thước.
+    \item \textbf{Thống kê điểm ảnh:} trung bình và độ lệch chuẩn theo từng kênh R, G, B, tính trên tập train (sau khi đã tách tập validation), với giá trị điểm ảnh trong $[0, 1]$.
 \end{itemize}
+
+Độ phân giải $32\times32$ của CIFAR-100 khiến các chi tiết cục bộ trong ảnh rất hạn chế. Đây cũng là điểm khác biệt so với ảnh $224\times224$ mà cả hai mô hình pretrained được học trên đó, ảnh hưởng đến stem của ResNet-34 (Mục~\ref{subsec:cnn}) và positional embedding của ViT-S/8 (Mục~\ref{subsec:vit}).
+
+\begin{table}[htbp]
+    \centering
+    \caption{Tóm tắt tập dữ liệu CIFAR-100. Thống kê điểm ảnh được tính trên tập train ($45\,000$ ảnh).}
+    \label{tab:eda}
+    \begin{tabular}{ll}
+        \toprule
+        Thuộc tính                        & Giá trị                       \\
+        \midrule
+        Số lớp / siêu lớp                 & $100$ / $20$                  \\
+        Kích thước ảnh                    & $3\times32\times32$ (RGB)     \\
+        Tập train gốc                     & $50\,000$ ảnh ($500$ ảnh/lớp) \\
+        Tập test                          & $10\,000$ ảnh ($100$ ảnh/lớp) \\
+        Trung bình theo kênh (R, G, B)    & $(0.5072, 0.4867, 0.4412)$    \\
+        Độ lệch chuẩn theo kênh (R, G, B) & $(0.2675, 0.2566, 0.2763)$    \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{Chia tập train và tập validation.}
+Từ $50\,000$ ảnh của tập train gốc, nhóm tách ngẫu nhiên $10\%$ theo từng lớp (stratified) làm tập validation. Mỗi lớp gồm $50$ ảnh trong tập validation và $450$ ảnh trong tập train. Kết quả là tập train gồm $45\,000$ ảnh và tập validation gồm $5\,000$ ảnh. Tập validation chỉ dùng cho việc chọn checkpoint, điều chỉnh tốc độ học và dừng sớm (Mục~\ref{subsec:training}). Tập test được giữ nguyên và chỉ dùng cho đánh giá cuối cùng.
+
+\paragraph{Các tỉ lệ dữ liệu huấn luyện.}
+Để khảo sát ảnh hưởng của lượng dữ liệu, nhóm lấy tập con chiếm $p \in \{1, 5, 10, 50, 100\}\%$ của tập train, cũng theo từng lớp để giữ phân phối nhãn cân bằng. Với mỗi lớp, các ảnh trong tập train được xáo trộn một lần và tập con tỉ lệ $p$ lấy các ảnh đầu tiên theo thứ tự đó. Nhờ vậy, các tập con lồng nhau: tập con $1\%$ nằm trong tập con $5\%$, tập con $5\%$ nằm trong tập con $10\%$, \dots{} Khác biệt giữa hai tỉ lệ chỉ đến từ lượng ảnh được thêm vào, không phải từ việc thay bằng ảnh khác. Khi phần ảnh được lấy theo tỉ lệ $p$ không nguyên, phần dư được phân bổ để các lớp chênh nhau tối đa một ảnh. Tập validation và tập test giống nhau ở mọi tỉ lệ. Bảng~\ref{tab:fractions} cho số ảnh tương ứng.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Số ảnh trong tập con train theo tỉ lệ dữ liệu. Tập validation ($5\,000$ ảnh) và tập test ($10\,000$ ảnh) không đổi.}
+    \label{tab:fractions}
+    \begin{tabular}{rrc}
+        \toprule
+        Tỉ lệ $p$ & Số ảnh train & Số ảnh train mỗi lớp           \\
+        \midrule
+        $1\%$     & $450$        & $4$--$5$ ($50$ lớp mỗi loại)   \\
+        $5\%$     & $2\,250$     & $22$--$23$ ($50$ lớp mỗi loại) \\
+        $10\%$    & $4\,500$     & $45$                           \\
+        $50\%$    & $22\,500$    & $225$                          \\
+        $100\%$   & $45\,000$    & $450$                          \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Ở mức $1\%$, mỗi lớp chỉ có $4$--$5$ ảnh train. Đây gần như là bài toán few-shot, đủ khắc nghiệt để thấy rõ vai trò của inductive bias và của tiền huấn luyện.
+
+\paragraph{Tiền xử lý.}
+Ảnh được chuyển về tensor với giá trị trong $[0, 1]$, rồi chuẩn hóa theo từng kênh bằng trung bình $(0.485, 0.456, 0.406)$ và độ lệch chuẩn $(0.229, 0.224, 0.225)$ của ImageNet. Các mô hình pretrained được học với đúng phép chuẩn hóa này nên giữ nguyên giúp phân phối đầu vào khớp với lúc tiền huấn luyện. Để giữ đồng nhất giữa các cấu hình, nhóm cũng áp dụng cùng phép chuẩn hóa cho các mô hình scratch và baseline. Thống kê của CIFAR-100 ở Bảng~\ref{tab:eda} vì thế chỉ mang tính mô tả. Ảnh giữ nguyên kích thước $32\times32$, không phóng to lên độ phân giải tiền huấn luyện. Khi huấn luyện, các mô hình sâu được áp dụng thêm data augmentation trên tập train (Bảng~\ref{tab:augmentation}). Tập validation và tập test chỉ qua bước chuẩn hóa.
 
 \subsection{Mô hình}
 \label{subsec:models}
@@ -480,15 +533,15 @@ Nhóm áp dụng data augmentation cho mọi mô hình sâu gồm ResNet-34 và 
     \centering
     \caption{Các phép tăng cường dữ liệu áp dụng cho mô hình sâu.}
     \label{tab:augmentation}
-    \begin{tabular}{ll}
+    \begin{tabularx}{\linewidth}{lX}
         \toprule
-        Phép biến đổi                 & Thiết lập                                                                                                                                            \\
+        Phép biến đổi                 & Thiết lập                                                                                                                           \\
         \midrule
-        \texttt{RandomResizedCrop}    & Kích thước $32$, tỉ lệ \texttt{(0.8, 1.0)}, nội suy \texttt{BICUBIC}                                                                                 \\
-        \texttt{RandomHorizontalFlip} & Mặc định                                                                                                                                             \\
-        \texttt{RandomAffine}         & \makecell[l]{Góc xoay \texttt{10}, dịch chuyển \texttt{(0.05, 0.05)}, tỉ lệ \texttt{(0.95, 1.05)}, \\ nghiêng \texttt{5}, điền giá trị \texttt{128}} \\
+        \texttt{RandomResizedCrop}    & Kích thước $32$, tỉ lệ \texttt{(0.8, 1.0)}, nội suy \texttt{BICUBIC}                                                                \\
+        \texttt{RandomHorizontalFlip} & Mặc định                                                                                                                            \\
+        \texttt{RandomAffine}         & Góc xoay \texttt{10}, dịch chuyển \texttt{(0.05, 0.05)}, tỉ lệ \texttt{(0.95, 1.05)}, nghiêng \texttt{5}, điền giá trị \texttt{128} \\
         \bottomrule
-    \end{tabular}
+    \end{tabularx}
 \end{table}
 
 \paragraph{Tính tất định và tái lập.}
