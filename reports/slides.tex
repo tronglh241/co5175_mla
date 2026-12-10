@@ -390,22 +390,22 @@
     \setlength{\tabcolsep}{6pt}
     \begin{tabular}{@{}ll@{}}
         \toprule
-        Thiết lập     & Giá trị                                                                   \\
+        Thiết lập     & Giá trị                                                             \\
         \midrule
-        Optimizer     & AdamW, weight decay $0.01$, batch $256$                                   \\
-        Learning rate & $10^{-3}$ scratch/baseline; $10^{-4}$ pretrained                          \\
-        Số epoch      & tối đa $200$                                                              \\
-        Lịch LR       & ReduceLROnPlateau (patience $10$)                                         \\
-        Dừng sớm      & theo validation loss (patience $20$)                                      \\
-        Checkpoint    & validation accuracy cao nhất                                              \\
-        Augmentation  & \makecell[l]{RandomResizedCrop, lật ngang, RandomAffine\\ (trừ baseline)} \\
+        Optimizer     & AdamW, weight decay $0.01$, batch $256$                             \\
+        Learning rate & $10^{-3}$ scratch/baseline; $10^{-4}$ pretrained                    \\
+        Số epoch      & tối đa $200$                                                        \\
+        Lịch LR       & ReduceLROnPlateau (patience $10$)                                   \\
+        Dừng sớm      & theo validation loss (patience $20$)                                \\
+        Checkpoint    & validation accuracy cao nhất                                        \\
+        Augmentation  & \makecell[l]{RandomResizedCrop, RandomHorizontalFlip, RandomAffine} \\
         \bottomrule
     \end{tabular}\\[0.6em]
     \begin{minipage}{0.88\textwidth}
         \begin{block}{Giao thức chung}
             \begin{itemize}
                 \item Cùng giao thức huấn luyện cho mọi mô hình, siêu tham số cố định trước theo từng chế độ.
-                \item Chọn checkpoint theo validation accuracy, test accuracy chỉ báo cáo một lần.
+                \item Chọn checkpoint theo validation accuracy.
                 \item Baseline không dùng augmentation.
             \end{itemize}
         \end{block}
@@ -457,54 +457,72 @@
 % ---- Slide 16: Chi phí tính toán ----
 \begin{frame}{Đánh đổi độ chính xác và chi phí}
     \centering
+    \vfill
     \begin{table}
         \centering
-        \normalsize
-        \setlength{\tabcolsep}{8pt}
-        \begin{tabular}{lccc}
+        \setlength{\tabcolsep}{10pt}
+        \begin{tabular}{lcc}
             \toprule
-            Mô hình             & \makecell{Tham số\\(M)} & GFLOPs   & \makecell{Thời gian\\/epoch (s)} \\
+            Mô hình                & FLOPs (G) & Test acc (\%)    \\
             \midrule
-            Logistic regression & $0.31$                  & $0.0006$ & $6.16$                           \\
-            ResNet-34           & $21.34$                 & $0.15$   & $15.79$                          \\
-            ViT-S/8             & $21.41$                 & $0.72$   & $16.86$                          \\
+            ResNet-34 (pretrained) & $0.15$    & $60.02 \pm 0.47$ \\
+            ViT-S/8 (pretrained)   & $0.72$    & $77.47 \pm 0.67$ \\
             \bottomrule
         \end{tabular}
-        \caption{Chi phí tính toán ở mức $100\%$ dữ liệu, thời gian đo ở chế độ scratch.}
+        \caption{FLOPs và test accuracy ở mức $100\%$ dữ liệu.}
     \end{table}
-    \vspace{0.8em}
-    \begin{minipage}{0.82\textwidth}
-        \begin{block}{}
-            ViT pretrained hơn ResNet pretrained $17.45$ điểm, đổi lại tốn $\approx 4.8\times$ FLOPs.
+    \vspace{0.6em}
+    \begin{minipage}{0.88\textwidth}
+        \begin{block}{Nhận xét}
+            ViT-S/8 (pretrained) hơn ResNet-34 (pretrained) $17.45$ điểm, đổi lại FLOPs gấp $\approx 4.8\times$ ($0.72$ so với $0.15$ G).
         \end{block}
     \end{minipage}
+    \vfill
 \end{frame}
 
 % ---- Slide 17: Ablation ----
-\begin{frame}{Ablation}
+\begin{frame}{Ablation: augmentation}
     \centering
+    \vfill
+    \small
+    \textbf{ResNet-34 (scratch), $100\%$ dữ liệu, $3$ seed}
+    \vspace{0.6em}
+
     \begin{table}
         \centering
-        \normalsize
         \setlength{\tabcolsep}{6pt}
-        \begin{tabular}{lccc}
+        \begin{tabular}{lcccc}
             \toprule
-            Mô hình           & Có aug         & Không aug      & $\Delta_{\text{aug}}$ \\
+            Điều kiện          & Valid acc (\%)   & Test acc (\%)    & Epoch tốt nhất & Thời gian/epoch (s) \\
             \midrule
-            ResNet-34 scratch & $54.32\pm0.12$ & $44.67\pm0.28$ & $9.65\pm0.32$         \\
+            Có augmentation    & $53.55 \pm 0.80$ & $54.32 \pm 0.12$ & $31.3 \pm 1.5$ & $15.79 \pm 0.19$    \\
+            Không augmentation & $43.97 \pm 0.63$ & $44.67 \pm 0.28$ & $22.0 \pm 4.4$ & $9.35 \pm 0.17$     \\
             \bottomrule
         \end{tabular}
         \caption{Ablation augmentation ở $100\%$ dữ liệu.}
     \end{table}
+    \vspace{0.6em}
+    \begin{minipage}{0.88\textwidth}
+        \begin{block}{Nhận xét}
+            \begin{itemize}
+                \item \textbf{Accuracy:} bỏ augmentation giảm $9.65$ điểm test accuracy.
+                \item \textbf{Overfitting:} đỉnh validation đến sớm hơn ($22.0$ so với $31.3$ epoch), phù hợp với việc augmentation làm chậm overfitting.
+                \item \textbf{Thời gian:} mỗi epoch nhanh hơn $1.69$ lần vì không còn chi phí biến đổi ảnh trên CPU.
+            \end{itemize}
+        \end{block}
+    \end{minipage}
+    \vfill
 \end{frame}
 
 % ---- Slide 18: Kết luận ----
 \begin{frame}[c]{Kết luận}
     \begin{itemize}
-        \item Ở dữ liệu nhỏ, việc \textbf{có pretrain} ảnh hưởng đến accuracy nhiều hơn việc chọn CNN hay ViT.
-        \item ViT huấn luyện từ đầu không có lợi thế so với ResNet-34 trong thiết lập này.
-        \item ViT pretrained tốt nhất, đổi lại FLOPs gấp $\approx 4.8\times$.
+        \item \textbf{Huấn luyện from scratch:} ResNet-34 hiệu quả hơn ViT-S/8 nhờ thiên kiến cục bộ của tích chập, và hoạt động tốt ở mức dữ liệu vừa phải.
+        \item \textbf{Tiền huấn luyện:} giúp cải thiện độ chính xác mô hình, ViT-S/8 vượt trội về độ chính xác và hiệu quả sử dụng dữ liệu.
+        \item \textbf{Chi phí:} ViT-S/8 tốn nhiều chi phí tính toán hơn ResNet-34.
+        \item \textbf{Augmentation:} phương pháp đơn giản, hiệu quả để cải thiện mô hình.
     \end{itemize}
+    \vspace{0.6em}
 \end{frame}
 
 % ---- Slide 19: Tài liệu tham khảo ----
