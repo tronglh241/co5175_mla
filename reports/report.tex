@@ -10,6 +10,7 @@
 \usepackage{array}
 \usepackage{enumitem}
 \usepackage{caption}
+\captionsetup{justification=centering}
 \usepackage{placeins}
 \usepackage[top=2.5cm, bottom=2.0cm, left=3.0cm, right=2.0cm]{geometry}
 \usepackage{setspace}\onehalfspacing
@@ -17,6 +18,10 @@
 \usepackage{makecell}
 \usepackage{tabularx}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash\hsize=#1\hsize}X}
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.7}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
 
 \setmainfont{Latin Modern Roman}
 \setsansfont{Latin Modern Sans}
@@ -79,7 +84,8 @@
 \label{sec:intro}
 
 \subsection{Bài toán và động lực}
-Phân loại ảnh là một bài toán trong thị giác máy tính, trong đó mô hình gán một hay nhiều nhãn từ tập nhãn xác định cho một ảnh đầu vào dựa trên các đặc trưng của ảnh đó. Bài toán phân loại ảnh được ứng dụng rộng rãi trong các lĩnh vực của đời sống hiện nay: y tế, giao thông đồ thị, sản xuất công nghiệp, thương mại điện tử, ... giúp hỗ trợ con người trong việc ra quyết định cũng như tăng năng suất lao động.
+
+Phân loại ảnh là một bài toán trong thị giác máy tính, trong đó mô hình gán một hay nhiều nhãn từ tập nhãn xác định cho một ảnh đầu vào dựa trên các đặc trưng của ảnh đó. Bài toán phân loại ảnh được ứng dụng rộng rãi trong các lĩnh vực của đời sống hiện nay: y tế, giao thông đô thị, sản xuất công nghiệp, thương mại điện tử, ... giúp hỗ trợ con người trong việc ra quyết định cũng như tăng năng suất lao động.
 
 Inductive bias (Thiên kiến quy nạp) là tập hợp các giả định mang tính cấu trúc hoặc thuật toán mà một mô hình học máy sử dụng để dự đoán đầu ra cho những dữ liệu mới chưa từng thấy, dựa trên dữ liệu huấn luyện có sẵn. Inductive bias ảnh hưởng trực tiếp đến thời gian huấn luyện và kết quả dự đoán của mô hình:
 \begin{itemize}
@@ -91,32 +97,8 @@ Khi thay đổi mức độ inductive bias, mô hình được điều chỉnh c
 
 \subsection{Các hướng tiếp cận hiện có}
 \label{subsec:approach}
-Tổng quan về các phương pháp cho bài toán phân loại ảnh được trình bày ở bảng \ref{tab:image-classification-methods}
-\begin{table}[htbp]
-    \centering
-    \caption{Tổng hợp các phương pháp cho bài toán phân loại ảnh}
-    \label{tab:image-classification-methods}
-    \small
-    \renewcommand{\arraystretch}{1.25}
-    \begin{tabularx}{\textwidth}{L{0.75} L{0.85} L{1.15} L{1.10} L{1.15}}
-        \toprule
-        \textbf{Nhóm phương pháp}         & \textbf{Đại diện}              & \textbf{Cơ chế}                                                                & \textbf{Ưu điểm}                                                          & \textbf{Nhược điểm}                                                      \\
-        \midrule
-        Học máy truyền thống              & LR, SVM, Random Forest         & Trích xuất đặc trưng thủ công rồi đưa vào phân loại                            & Nhẹ, chạy được trên CPU, dễ diễn giải, cần ít dữ liệu                     & Độ chính xác thấp trên ảnh phức tạp, phụ thuộc cách trích xuất đặc trưng \\
-        \midrule
-        CNN                               & ResNet, EfficientNet, ConvNeXt & Tích chập cục bộ, phân cấp đặc trưng từ thấp đến cao                           & Hội tụ nhanh trên tập nhỏ–vừa, tối ưu phần cứng tốt, độ chính xác cao     & Khả năng nắm bắt quan hệ toàn cục trực tiếp kém hơn nhóm Transformer     \\
-        \midrule
-        Vision Transformer (ViT)          & ViT, DeiT, Swin Transformer    & Chia ảnh thành các patch, dùng self-attention học quan hệ toàn cục             & Biểu diễn linh hoạt, mở rộng hiệu quả khi có dữ liệu lớn và pretrain mạnh & Dễ overfitting khi train từ đầu trên tập nhỏ, chi phí tính toán cao hơn  \\
-        \midrule
-        Kiến trúc lai (Hybrid CNN-ViT)    & CoAtNet, MobileViT, EdgeNeXt   & Kết hợp tầng tích chập ở đầu để trích xuất đặc trưng cục bộ và attention ở sau & Cân bằng giữa tốc độ hội tụ, độ chính xác và chi phí suy luận             & Kiến trúc phức tạp hơn, tối ưu triển khai đa dạng hơn CNN thuần          \\
-        \midrule
-        Học tự giám sát (Self-Supervised) & DINOv2, MAE, SimCLR            & Học biểu diễn từ ảnh không nhãn qua bài toán phụ trợ rồi fine-tune             & Giảm mạnh sự phụ thuộc vào dữ liệu gán nhãn thủ công                      & Chi phí pretrain ban đầu rất lớn                                         \\
-        \bottomrule
-    \end{tabularx}
-\end{table}
 
-Bảng~\ref{tab:image-classification-methods} cho thấy các phương pháp khác nhau theo hai trục. Trục thứ nhất là \emph{kiến trúc}: mỗi kiến trúc gắn sẵn một mức inductive bias khác nhau, tức các giả định tiên nghiệm về cấu trúc của ảnh. Trục thứ hai là \emph{chiến lược huấn luyện}: mô hình học từ đầu hay kế thừa tri thức từ một tập dữ liệu khác. Kiến trúc lai là điểm trung gian trên trục thứ nhất, còn học tự giám sát thuộc trục thứ hai. Vì vậy, nhóm tập trung vào CNN và ViT, hai đại diện ở hai đầu của trục inductive bias:
-
+Tổng quan về các phương pháp cho bài toán phân loại ảnh được trình bày ở bảng \ref{tab:image-classification-methods}. Cột đầu tiên là kiến trúc: mỗi kiến trúc gắn sẵn một mức inductive bias khác nhau, tức các giả định tiên nghiệm về cấu trúc của ảnh. Cột thứ hai là chiến lược huấn luyện: mô hình học từ đầu hay kế thừa tri thức từ một tập dữ liệu khác. Kiến trúc lai là điểm trung gian trên cột đầu tiên, còn học tự giám sát thuộc cột thứ hai. Vì vậy, nhóm tập trung vào CNN và ViT là hai đại diện ở hai đầu của cột inductive bias:
 \begin{itemize}
     \item \textbf{CNN: inductive bias không gian cục bộ mạnh.}
           \begin{itemize}
@@ -125,12 +107,35 @@ Bảng~\ref{tab:image-classification-methods} cho thấy các phương pháp kh�
           \end{itemize}
     \item \textbf{ViT: inductive bias cục bộ yếu, mạnh về quan hệ toàn cục.}
           \begin{itemize}
-              \item Ảnh được chia thành các patch rời rạc; self-attention học trực tiếp quan hệ giữa mọi cặp patch ngay từ các lớp đầu.
-              \item ViT không áp đặt sẵn tính cục bộ hay tính tịnh tiến; cấu trúc không gian và vị trí chủ yếu được học từ dữ liệu thông qua positional embedding.
+              \item Ảnh được chia thành các patch rời rạc, self-attention học trực tiếp quan hệ giữa mọi cặp patch ngay từ các lớp đầu.
+              \item ViT không áp đặt sẵn tính cục bộ hay tính tịnh tiến, cấu trúc không gian và vị trí chủ yếu được học từ dữ liệu thông qua positional embedding.
           \end{itemize}
 \end{itemize}
 
-Inductive bias đóng vai trò như tri thức tiên nghiệm, thay thế một phần dữ liệu huấn luyện. Nhờ đó, CNN có thể học hiệu quả trên tập dữ liệu nhỏ đến vừa. Ngược lại, ViT phải tự học các quy luật không gian từ dữ liệu, nên thường chỉ vượt CNN khi được huấn luyện trên tập rất lớn. Trong thực tế, dữ liệu có nhãn ở quy mô đó hiếm khi có sẵn. Một cách bù đắp phổ biến là kế thừa trọng số tiền huấn luyện thay vì học từ đầu. Bảng~\ref{tab:training-strategies} so sánh các chiến lược này.
+\begin{table}[htbp]
+    \centering
+    \caption{Tổng hợp các phương pháp cho bài toán phân loại ảnh}
+    \label{tab:image-classification-methods}
+    \small
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabularx}{\textwidth}{L{0.75} L{0.85} L{1.15} L{1.10} L{1.15}}
+        \toprule
+        \textbf{Nhóm phương pháp}         & \textbf{Đại diện}              & \textbf{Cơ chế}                                                                & \textbf{Ưu điểm}                                                          & \textbf{Nhược điểm}                                                          \\
+        \midrule
+        Học máy truyền thống              & LR, SVM, Random Forest         & Trích xuất đặc trưng thủ công rồi đưa vào phân loại                            & Nhẹ, chạy được trên CPU, dễ diễn giải, cần ít dữ liệu                     & Độ chính xác thấp trên ảnh phức tạp, phụ thuộc vào cách trích xuất đặc trưng \\
+        \midrule
+        CNN                               & ResNet, EfficientNet, ConvNeXt & Tích chập cục bộ, phân cấp đặc trưng thấp đến cao                              & Hội tụ nhanh trên tập nhỏ–vừa, tối ưu phần cứng tốt, độ chính xác cao     & Khả năng nắm bắt quan hệ toàn cục trực tiếp kém hơn nhóm Transformer         \\
+        \midrule
+        Vision Transformer (ViT)          & ViT, DeiT, Swin Transformer    & Chia ảnh thành các patch, dùng self-attention học quan hệ toàn cục             & Biểu diễn linh hoạt, mở rộng hiệu quả khi có dữ liệu lớn và pretrain mạnh & Dễ overfitting khi train từ đầu trên tập nhỏ, chi phí tính toán cao hơn      \\
+        \midrule
+        Kiến trúc lai (Hybrid CNN-ViT)    & CoAtNet, MobileViT, EdgeNeXt   & Kết hợp tầng tích chập ở đầu để trích xuất đặc trưng cục bộ và attention ở sau & Cân bằng giữa tốc độ hội tụ, độ chính xác và chi phí suy luận             & Kiến trúc phức tạp hơn, tối ưu triển khai đa dạng hơn CNN thuần              \\
+        \midrule
+        Học tự giám sát (Self-Supervised) & DINOv2, MAE, SimCLR            & Học biểu diễn từ ảnh không nhãn qua bài toán phụ trợ rồi fine-tune             & Giảm mạnh sự phụ thuộc vào dữ liệu gán nhãn thủ công                      & Chi phí pretrain ban đầu rất lớn                                             \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Inductive bias đóng vai trò như tri thức tiên nghiệm, thay thế một phần dữ liệu huấn luyện. Nhờ đó, CNN có thể học hiệu quả trên tập dữ liệu nhỏ đến vừa. Ngược lại, ViT phải tự học các quy luật không gian từ dữ liệu, nên thường chỉ vượt CNN khi được huấn luyện trên tập rất lớn. Trong thực tế, dữ liệu có nhãn ở quy mô đó hiếm khi có sẵn. Một cách bù đắp phổ biến là kế thừa trọng số tiền huấn luyện thay vì học từ đầu.
 
 \begin{table}[htbp]
     \centering
@@ -140,27 +145,27 @@ Inductive bias đóng vai trò như tri thức tiên nghiệm, thay thế một 
     \renewcommand{\arraystretch}{1.25}
     \begin{tabularx}{\textwidth}{L{0.70} L{1.10} L{1.10} L{1.10}}
         \toprule
-        \textbf{Tiêu chí}              & \textbf{Huấn luyện từ đầu (From Scratch)}                           & \textbf{Fine-tune từ Pretrained có giám sát}                                              & \textbf{Fine-tune từ Pretrained tự giám sát (SSL)}                                           \\
+        \textbf{Tiêu chí}              & \textbf{Huấn luyện từ đầu (From Scratch)}                                                           & \textbf{Fine-tune từ Pretrained có giám sát}                                              & \textbf{Fine-tune từ Pretrained tự giám sát (SSL)}                                           \\
         \midrule
-        Khởi tạo trọng số              & Ngẫu nhiên (Xavier/He/truncated normal\ldots)                       & Trọng số đã học từ tập nhãn lớn (ví dụ ImageNet-1k/21k)                                   & Trọng số đã học từ dữ liệu không nhãn lớn (ví dụ DINOv2, MAE, SimCLR)                        \\
+        Khởi tạo trọng số              & Ngẫu nhiên (Xavier~\cite{glorot2010understanding}, He~\cite{he2015delving}, truncated normal\ldots) & Trọng số đã học từ tập nhãn lớn (ví dụ ImageNet-1k/21k~\cite{imagenet})                   & Trọng số đã học từ dữ liệu không nhãn lớn (ví dụ DINOv2, MAE, SimCLR)                        \\
         \midrule
-        Lượng dữ liệu đích cần thiết   & Lớn (thường cần nhiều mẫu để học cả đặc trưng cơ bản lẫn ngữ nghĩa) & Ít đến trung bình (tận dụng được đặc trưng tổng quát có sẵn)                              & Ít đến trung bình; đặc biệt mạnh khi dữ liệu đích có nhãn ít nhưng nhiều ảnh thô             \\
+        Lượng dữ liệu đích cần thiết   & Lớn (thường cần nhiều mẫu để học cả đặc trưng cơ bản lẫn ngữ nghĩa)                                 & Ít đến trung bình (tận dụng được đặc trưng tổng quát có sẵn)                              & Ít đến trung bình; đặc biệt mạnh khi dữ liệu đích có nhãn ít nhưng nhiều ảnh thô             \\
         \midrule
-        Thời gian \& chi phí tính toán & Rất cao (tốn GPU/TPU và thời gian hội tụ từ đầu)                    & Thấp đến trung bình (hội tụ nhanh hơn nhiều)                                              & Trung bình–thấp khi fine-tune; chi phí pretrain gốc rất cao nhưng thường dùng lại checkpoint \\
+        Thời gian \& chi phí tính toán & Rất cao (tốn GPU/TPU và thời gian hội tụ từ đầu)                                                    & Thấp đến trung bình (hội tụ nhanh hơn nhiều)                                              & Trung bình–thấp khi fine-tune; chi phí pretrain gốc rất cao nhưng thường dùng lại checkpoint \\
         \midrule
-        Đặc trưng học được ban đầu     & Phụ thuộc hoàn toàn vào tập dữ liệu đích                            & Thiên về đặc trưng phân biệt các lớp nhãn ở tập pretrain                                  & Tổng quát, giàu cấu trúc hình học/ngữ cảnh, ít bị bó cứng vào nhãn gốc                       \\
+        Đặc trưng học được ban đầu     & Phụ thuộc hoàn toàn vào tập dữ liệu đích                                                            & Thiên về đặc trưng phân biệt các lớp nhãn ở tập pretrain                                  & Tổng quát, giàu cấu trúc hình học/ngữ cảnh, ít bị bó cứng vào nhãn gốc                       \\
         \midrule
-        Nguy cơ overfitting            & Cao nếu tập đích nhỏ hoặc mô hình lớn (đặc biệt ViT)                & Thấp hơn trên tập nhỏ, nhưng có thể thiên lệch nếu miền dữ liệu đích lệch xa tập pretrain & Thấp, thường chuyển giao tốt trên nhiều miền đa dạng                                         \\
+        Nguy cơ overfitting            & Cao nếu tập đích nhỏ hoặc mô hình lớn (đặc biệt ViT)                                                & Thấp hơn trên tập nhỏ, nhưng có thể thiên lệch nếu miền dữ liệu đích lệch xa tập pretrain & Thấp, thường chuyển giao tốt trên nhiều miền đa dạng                                         \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
-Theo Bảng~\ref{tab:training-strategies}, tiền huấn luyện có thể xem là một cách đưa tri thức tiên nghiệm vào mô hình \emph{thông qua dữ liệu} thay vì \emph{thông qua kiến trúc}. Từ đó nảy sinh câu hỏi trung tâm của báo cáo: khi dữ liệu đích hạn chế, inductive bias có sẵn trong kiến trúc CNN và tri thức do tiền huấn luyện mang lại cho ViT bên nào quan trọng hơn? Trong thực nghiệm, ResNet-34 được tiền huấn luyện có giám sát trên ImageNet (cột thứ hai của bảng). ViT-S/8 được tiền huấn luyện tự giám sát bằng DINO. Do đó, phép so sánh ở chế độ pretrained phản ánh đồng thời khác biệt về kiến trúc và về kiểu tiền huấn luyện.
+Theo Bảng~\ref{tab:training-strategies}, tiền huấn luyện có thể xem là một cách đưa tri thức tiên nghiệm vào mô hình thông qua dữ liệu thay vì thông qua kiến trúc. Từ đó câu hỏi trung tâm được đặt ra là: khi dữ liệu đích hạn chế, inductive bias có sẵn trong kiến trúc CNN và tri thức do tiền huấn luyện mang lại cho ViT bên nào quan trọng hơn? Trong thực nghiệm, ResNet-34 được tiền huấn luyện có giám sát trên ImageNet (cột thứ hai của bảng). ViT-S/8 được tiền huấn luyện tự giám sát bằng DINO~\cite{caron2021emerging}. Do đó, phép so sánh ở chế độ pretrained phản ánh đồng thời khác biệt về kiến trúc và về kiểu tiền huấn luyện.
 
 \subsection{Câu hỏi nghiên cứu và đóng góp}
 \label{subsec:rq}
 
-Từ phân tích trên, nhóm so sánh ResNet-34 và ViT-S/8 trên CIFAR-100, với baseline logistic regression làm mốc tham chiếu. Hai mô hình sâu được huấn luyện ở hai chế độ scratch và pretrained, trên các tỉ lệ dữ liệu $1\%$, $5\%$, $10\%$, $50\%$ và $100\%$. Bốn câu hỏi nghiên cứu lần lượt kiểm chứng các nhận định dưới đây:
+Từ phân tích trên, nhóm so sánh ResNet-34 và ViT-S/8 trên CIFAR-100~\cite{krizhevsky2009learning}, với baseline logistic regression làm mốc tham chiếu. Hai mô hình sâu được huấn luyện ở hai chế độ scratch và pretrained, trên các tỉ lệ dữ liệu $1\%$, $5\%$, $10\%$, $50\%$ và $100\%$. Bốn câu hỏi nghiên cứu lần lượt kiểm chứng các nhận định dưới đây:
 
 \begin{itemize}
     \item \textbf{RQ1 (dữ liệu và inductive bias):} Khoảng cách độ chính xác giữa CNN và ViT thay đổi thế nào khi tỉ lệ dữ liệu tăng, ở cả chế độ scratch và pretrained?
@@ -193,7 +198,7 @@ Cho tập huấn luyện $\mathcal{D} = \{(\mathbf{x}_i, y_i)\}_{i=1}^{N}$. Tron
 \paragraph{Softmax và quy tắc dự đoán.}
 Logit được chuyển thành phân phối xác suất trên $K$ lớp bằng hàm softmax:
 \begin{equation}
-    p_\theta(k \mid \mathbf{x}) = \frac{\exp(z_k)}{\sum_{j=1}^{K} \exp(z_j)}, \qquad k = 1, \dots, K.
+    p_\theta(k \mid \mathbf{x}) = \frac{e^{z_k}}{\sum_{j=1}^{K} e^{z_j}}, \qquad k = 1, \dots, K.
 \end{equation}
 Nhãn dự đoán là lớp có xác suất lớn nhất, $\hat{y} = \arg\max_{k} p_\theta(k \mid \mathbf{x})$.
 
@@ -203,17 +208,21 @@ Tham số $\theta$ được học bằng cách cực tiểu hóa cross-entropy t
     \mathcal{L}(\theta) = -\frac{1}{N} \sum_{i=1}^{N} \log p_\theta(y_i \mid \mathbf{x}_i).
     \label{eq:ce}
 \end{equation}
-Trong thực tế, $\mathcal{L}(\theta)$ được ước lượng trên từng mini-batch $\mathcal{B}$ thay vì trên toàn bộ $\mathcal{D}$.
+Khi tối ưu bằng các phương pháp dựa trên mini-batch như SGD hay AdamW, mỗi bước cập nhật chỉ dùng một tập con ngẫu nhiên $\mathcal{B} \subset \mathcal{D}$ và hàm mất mát trên đó:
+\begin{equation}
+    \mathcal{L}_{\mathcal{B}}(\theta) = -\frac{1}{|\mathcal{B}|} \sum_{i \in \mathcal{B}} \log p_\theta(y_i \mid \mathbf{x}_i),
+\end{equation}
+với $\nabla_\theta \mathcal{L}_{\mathcal{B}}$ là ước lượng không chệch của $\nabla_\theta \mathcal{L}$.
 
 \paragraph{Baseline: softmax regression.}
-Để có mốc tham chiếu cho một mô hình không mang inductive bias không gian nào, nhóm dùng softmax regression trên điểm ảnh thô. Ảnh được duỗi thẳng thành vector $\operatorname{vec}(\mathbf{x}) \in \mathbb{R}^{d}$ với $d = C \cdot H \cdot W$, rồi đưa qua một phép biến đổi tuyến tính:
+Để có mốc tham chiếu cho một mô hình không mang inductive bias không gian nào, nhóm dùng softmax regression trên điểm ảnh thô. Ảnh được duỗi thẳng thành vector $\mathbf{x}' \in \mathbb{R}^{d}$ với $d = C \cdot H \cdot W$, rồi đưa qua một phép biến đổi tuyến tính:
 \begin{equation}
-    f_\theta(\mathbf{x}) = \mathbf{W} \operatorname{vec}(\mathbf{x}) + \mathbf{b}, \qquad \mathbf{W} \in \mathbb{R}^{K \times d},\; \mathbf{b} \in \mathbb{R}^{K}.
+    f_\theta(\mathbf{x}) = \mathbf{W} \mathbf{x}' + \mathbf{b}, \qquad \mathbf{W} \in \mathbb{R}^{K \times d},\; \mathbf{b} \in \mathbb{R}^{K}.
 \end{equation}
 Phép duỗi thẳng làm mất toàn bộ cấu trúc không gian của ảnh: hoán vị các pixel một cách nhất quán trên mọi ảnh không làm thay đổi khả năng học của mô hình. Ngoài ra, ranh giới quyết định giữa các lớp là tuyến tính trong không gian pixel. Vì vậy, baseline này cho biết mức độ chính xác có thể đạt được khi không có cả inductive bias lẫn khả năng biểu diễn phi tuyến. Đây là mốc để đánh giá phần đóng góp của CNN và ViT.
 
 \paragraph{Tối ưu hóa bằng AdamW.}
-Mọi mô hình được tối ưu bằng AdamW~\cite{loshchilov2018decoupled}. Tại bước $t$, với gradient $\mathbf{g}_t = \nabla_\theta \mathcal{L}_{\mathcal{B}}(\theta_{t-1})$ tính trên mini-batch và các moment được cập nhật như sau:
+Mọi mô hình được tối ưu bằng AdamW. Tại bước $t$, với gradient $\mathbf{g}_t = \nabla_\theta \mathcal{L}_{\mathcal{B}}(\theta_{t-1})$ tính trên mini-batch và các moment được cập nhật như sau:
 \begin{align}
     \mathbf{m}_t       & = \beta_1 \mathbf{m}_{t-1} + (1 - \beta_1)\, \mathbf{g}_t,     &
     \mathbf{v}_t       & = \beta_2 \mathbf{v}_{t-1} + (1 - \beta_2)\, \mathbf{g}_t^{2},   \\
@@ -238,7 +247,7 @@ Một tầng tích chập biến bản đồ đặc trưng đầu vào $\mathbf{
 trong đó $s$ là bước trượt (stride) và $\rho$ là padding. Mỗi tầng tích chập thường được theo sau bởi Batch Normalization và hàm kích hoạt ReLU, $\sigma(x) = \max(0, x)$.
 
 \paragraph{Inductive bias của tích chập.}
-Công thức~\eqref{eq:conv} đem lại cho mạng CNN hai giả định về ảnh tự nhiên:
+Công thức~\eqref{eq:conv} mang lại cho mạng CNN hai giả định về ảnh tự nhiên:
 \begin{itemize}
     \item \textbf{Tính cục bộ (locality):} mỗi đầu ra $Y_{c,i,j}$ chỉ phụ thuộc vào một vùng $k \times k$ của đầu vào. So với tầng kết nối đầy đủ (fully connected layer), số tham số giảm từ ($C_{\text{in}} \times H \times W) \cdot (C_{\text{out}} \times H' \times W'$) xuống còn $C_{\text{out}} \times C_{\text{in}} \times k^2$ và không còn phụ thuộc vào kích thước ảnh. Thông tin toàn cục chỉ đến được nhờ xếp chồng nhiều tầng, khi vùng tiếp nhận mở rộng dần theo độ sâu.
     \item \textbf{Chia sẻ trọng số và đồng biến tịnh tiến (translation equivariance):} cùng một bộ lọc $K$ được áp dụng tại mọi vị trí. Do đó, với phép tịnh tiến $T$ và $s = 1$, ta có $\operatorname{conv}(T\mathbf{X}) = T\operatorname{conv}(\mathbf{X})$ (bỏ qua hiệu ứng biên): một mẫu dịch chuyển trong ảnh tạo ra đáp ứng dịch chuyển tương ứng trên bản đồ đặc trưng. Kết hợp với pooling, đồng biến chuyển thành bất biến tịnh tiến xấp xỉ của dự đoán cuối cùng. Stride $s > 1$ làm mất tính đồng biến chính xác, nhưng tính chất này vẫn đúng ở mức xấp xỉ.
@@ -287,7 +296,7 @@ Stem gốc được thiết kế cho ảnh ImageNet $224\times224$. Với ảnh 
 \subsection{Vision Transformer (ViT)}
 \label{subsec:vit}
 
-Vision Transformer (ViT)~\cite{dosovitskiy2020image} áp dụng gần như nguyên vẹn bộ mã hóa Transformer cho ảnh. Ảnh được xem như một chuỗi các patch và quan hệ giữa chúng được học hoàn toàn bằng self-attention, không dùng phép tích chập trong thân mạng.
+Vision Transformer (ViT)~\cite{dosovitskiy2020image} áp dụng gần như nguyên vẹn bộ mã hóa Transformer~\cite{vaswani2017attention} cho ảnh. Ảnh được xem như một chuỗi các patch và quan hệ giữa chúng được học hoàn toàn bằng self-attention, không dùng phép tích chập trong thân mạng.
 
 \paragraph{Tách patch và embedding.}
 Ảnh $\mathbf{x} \in \mathbb{R}^{C \times H \times W}$ được chia thành $N$ patch không chồng lấn, mỗi patch kích thước $P \times P$:
@@ -318,7 +327,7 @@ Với chuỗi đầu vào $\mathbf{Z} \in \mathbb{R}^{(N+1) \times D}$, mỗi he
     \mathbf{A}_j = \operatorname{softmax}\!\left(\frac{\mathbf{Q}_j \mathbf{K}_j^\top}{\sqrt{d_h}}\right) \in \mathbb{R}^{(N+1) \times (N+1)}.
 \end{equation}
 
-Multi-head self-attention ghép $h$ head lại rồi chiếu về $D$ chiều:
+Multi-head self-attention~\cite{vaswani2017attention} ghép $h$ head lại rồi chiếu về $D$ chiều:
 \begin{equation}
     \operatorname{MSA}(\mathbf{Z}) = [\operatorname{head}_1; \dots; \operatorname{head}_h]\,\mathbf{W}^O.
 \end{equation}
@@ -336,13 +345,13 @@ Cấu trúc hai chiều của ảnh chỉ xuất hiện ở bước tách patch 
 Với mỗi khối, chi phí của các phép chiếu và MLP là $\mathcal{O}(N D^2)$, còn chi phí tính ma trận attention là $\mathcal{O}(N^2 D)$. Theo~\eqref{eq:num-tokens}, $N$ tỉ lệ nghịch với $P^2$: giảm kích thước patch giúp mô hình nhìn chi tiết hơn, nhưng làm số token và chi phí attention tăng nhanh. Phần bậc hai chiếm ưu thế khi $N > D$, tức với ảnh độ phân giải cao hoặc patch nhỏ. Khi $N \ll D$, chi phí chủ yếu đến từ việc mọi token đi qua toàn bộ tham số của $L$ khối. Điểm này khác với CNN, nơi các tầng sâu hoạt động trên bản đồ đặc trưng đã thu nhỏ. Vì vậy, ở cùng số tham số, ViT thường tốn nhiều phép tính hơn CNN.
 
 \paragraph{Positional embedding khi thay đổi độ phân giải.}
-$\mathbf{E}_{\text{pos}}$ có kích thước gắn với số token $N$ lúc tiền huấn luyện. Khi fine-tune ở độ phân giải khác, hoặc với ảnh có kích thước khác, số token thay đổi và $\mathbf{E}_{\text{pos}}$ không còn dùng trực tiếp được. Cách xử lý phổ biến~\cite{dosovitskiy2020image} là giữ nguyên vector của token CLS. Các vector còn lại được sắp lại thành lưới $\sqrt{N} \times \sqrt{N} \times D$ theo vị trí patch, nội suy hai chiều (thường là bicubic) về lưới mới $\sqrt{N'} \times \sqrt{N'}$, rồi duỗi lại thành chuỗi. Các trọng số khác, gồm patch embedding và các khối encoder, không phụ thuộc vào $N$ nên được dùng lại nguyên vẹn. Cách làm này bảo toàn cấu trúc không gian tương đối mà $\mathbf{E}_{\text{pos}}$ đã học. Tuy nhiên, khi độ phân giải thay đổi mạnh, mỗi patch phủ một vùng ảnh có ý nghĩa khác hẳn lúc tiền huấn luyện, nên mô hình cần fine-tune để thích nghi.
+$\mathbf{E}_{\text{pos}}$ có kích thước gắn với số token $N$ lúc tiền huấn luyện. Khi fine-tune ở độ phân giải khác, hoặc với ảnh có kích thước khác, số token thay đổi và $\mathbf{E}_{\text{pos}}$ không còn dùng trực tiếp được. Cách xử lý phổ biến~\cite{dosovitskiy2020image} là giữ nguyên vector của token CLS. Các vector còn lại được sắp lại thành lưới $\sqrt{N} \times \sqrt{N} \times D$ theo vị trí patch, nội suy hai chiều về lưới mới $\sqrt{N'} \times \sqrt{N'}$, rồi duỗi lại thành chuỗi. Các trọng số khác, gồm patch embedding và các khối encoder, không phụ thuộc vào $N$ nên được dùng lại nguyên vẹn. Cách làm này bảo toàn cấu trúc không gian tương đối mà $\mathbf{E}_{\text{pos}}$ đã học. Tuy nhiên, khi độ phân giải thay đổi mạnh, mỗi patch phủ một vùng ảnh có ý nghĩa khác hẳn lúc tiền huấn luyện, nên mô hình cần fine-tune để thích nghi.
 
 \subsection{Chiến lược khởi tạo}
 \label{subsec:init}
 
 \paragraph{Huấn luyện từ đầu (scratch).}
-Tham số $\theta_0$ được khởi tạo ngẫu nhiên từ một phân phối được chọn để giữ ổn định phương sai tín hiệu qua các tầng. CNN thường dùng khởi tạo He, $W \sim \mathcal{N}(0,\, 2/n_{\text{fan}})$, phù hợp với ReLU. ViT thường dùng phân phối chuẩn cắt cụt với độ lệch chuẩn nhỏ cho các tầng tuyến tính và positional embedding. Khởi tạo ngẫu nhiên không mang thông tin gì về ảnh. Trong chế độ này, toàn bộ tri thức tiên nghiệm của mô hình đến từ inductive bias của kiến trúc. Vì vậy, đây là chế độ cho thấy rõ nhất khác biệt giữa CNN và ViT.
+Tham số $\theta_0$ được khởi tạo ngẫu nhiên từ một phân phối được chọn để giữ ổn định phương sai tín hiệu qua các tầng. CNN thường dùng khởi tạo He~\cite{he2015delving}, $W \sim \mathcal{N}(0,\, 2/n_{\text{fan}})$, phù hợp với ReLU. ViT thường dùng phân phối chuẩn cắt cụt với độ lệch chuẩn nhỏ cho các tầng tuyến tính và positional embedding. Khởi tạo ngẫu nhiên không mang thông tin gì về ảnh. Trong chế độ này, toàn bộ tri thức tiên nghiệm của mô hình đến từ inductive bias của kiến trúc. Vì vậy, đây là chế độ cho thấy rõ nhất khác biệt giữa CNN và ViT.
 
 \paragraph{Tiền huấn luyện và fine-tune.}
 Ở chế độ pretrained, mô hình được học trước trên một tập nguồn lớn $\mathcal{D}_{\text{src}}$ để thu được $\theta_{\text{pre}}$, sau đó tinh chỉnh trên tập đích $\mathcal{D}$. Tầng phân loại của tập nguồn được thay bằng một tầng tuyến tính mới $K$ lớp, khởi tạo ngẫu nhiên. Phần thân mạng $\phi$ được khởi tạo từ $\theta_{\text{pre}}$, và toàn bộ tham số được tối ưu theo~\eqref{eq:ce}:
@@ -368,14 +377,14 @@ Student được huấn luyện để khớp với teacher trên các cặp góc
 \end{equation}
 trong đó $V$ là tập mọi góc nhìn. Teacher không được cập nhật bằng gradient mà là trung bình trượt lũy thừa (EMA) của student, $\theta_t \leftarrow \lambda \theta_t + (1 - \lambda)\theta_s$. Hai cơ chế được dùng để tránh sụp đổ biểu diễn, tức trường hợp mọi ảnh cho cùng một đầu ra:
 \begin{enumerate}
-    \item \emph{centering}: trừ đi trung bình trượt $\mathbf{c}$ của đầu ra teacher;
-    \item \emph{sharpening}: dùng $\tau_t < \tau_s$.
+    \item centering: trừ đi trung bình trượt $\mathbf{c}$ của đầu ra teacher;
+    \item sharpening: dùng $\tau_t < \tau_s$.
 \end{enumerate}
 
 Vì phải khớp một góc nhìn cục bộ với góc nhìn toàn cục của cùng ảnh, mô hình học được quan hệ cục bộ - toàn cục. Biểu diễn thu được không gắn với một tập nhãn cụ thể. \cite{caron2021emerging} cũng ghi nhận rằng attention của token CLS trong ViT huấn luyện bằng DINO tự tách được vật thể khỏi nền, dù không dùng nhãn hay mặt nạ phân đoạn. Tính chất này liên quan trực tiếp đến phân tích ở Mục~\ref{subsec:visualization}.
 
 \paragraph{Yếu tố gây nhiễu khi so sánh.}
-Trong thực nghiệm, CNN được tiền huấn luyện có giám sát, còn ViT được tiền huấn luyện tự giám sát bằng DINO. Cả hai đều trên ImageNet-1k. Do đó, ở chế độ pretrained, khác biệt giữa hai mô hình gộp hai yếu tố: kiến trúc và \emph{phương thức} tiền huấn luyện. Phép so sánh $\Delta_{\text{arch}}$ ở chế độ này không thuần túy đo ảnh hưởng của kiến trúc. Ngược lại, chế độ scratch không có yếu tố gây nhiễu này.
+Trong thực nghiệm, CNN được tiền huấn luyện có giám sát, còn ViT được tiền huấn luyện tự giám sát bằng DINO~\cite{caron2021emerging}. Cả hai đều trên ImageNet-1k. Do đó, ở chế độ pretrained, khác biệt giữa hai mô hình gộp hai yếu tố: kiến trúc và \emph{phương thức} tiền huấn luyện. Phép so sánh $\Delta_{\text{arch}}$ ở chế độ này không thuần túy đo ảnh hưởng của kiến trúc. Ngược lại, chế độ scratch không có yếu tố gây nhiễu này.
 
 \subsection{Phương pháp trực quan hóa}
 \label{subsec:vis-methods}
@@ -415,21 +424,36 @@ Hai phương pháp đo hai đại lượng khác nhau. Grad-CAM đo mức ảnh 
 \label{subsec:dataset}
 
 \paragraph{Mô tả tập dữ liệu.}
-CIFAR-100 gồm $60\,000$ ảnh màu RGB kích thước $32\times32$, chia đều cho $100$ lớp. Các lớp được gom thành $20$ siêu lớp, mỗi siêu lớp gồm $5$ lớp con. Tập dữ liệu được phát hành sẵn thành hai phần: tập train gốc gồm $50\,000$ ảnh ($500$ ảnh/lớp) và tập test gồm $10\,000$ ảnh ($100$ ảnh/lớp). Nhóm chỉ dùng nhãn lớp ($100$ lớp), không dùng nhãn siêu lớp.
+CIFAR-100~\cite{krizhevsky2009learning} gồm $60\,000$ ảnh màu RGB kích thước $32\times32$, chia đều cho $100$ lớp. Các lớp được gom thành $20$ siêu lớp, mỗi siêu lớp gồm $5$ lớp con. Tập dữ liệu được phát hành sẵn thành hai phần: tập train gốc gồm $50\,000$ ảnh ($500$ ảnh/lớp) và tập test gồm $10\,000$ ảnh ($100$ ảnh/lớp). Nhóm chỉ dùng nhãn lớp ($100$ lớp), không dùng nhãn siêu lớp.
 
 \paragraph{Phân tích khám phá.}
 Bảng~\ref{tab:eda} tóm tắt các đặc điểm chính của tập dữ liệu:
 \begin{itemize}
     \item \textbf{Phân phối nhãn:} cân bằng ở cả tập train gốc và tập test.
     \item \textbf{Kích thước ảnh:} mọi ảnh trong tập train gốc và tập test đều đúng $32\times32$, nên không cần bước chuẩn hóa kích thước.
-    \item \textbf{Thống kê điểm ảnh:} trung bình và độ lệch chuẩn theo từng kênh R, G, B, tính trên tập train (sau khi đã tách tập validation), với giá trị điểm ảnh trong $[0, 1]$.
+    \item \textbf{Độ tương đồng giữa các lớp:} các lớp trong cùng một siêu lớp thường rất giống nhau về hình dạng, màu sắc và bối cảnh. Hình~\ref{fig:eda-superclass} cho thấy 5 lớp của siêu lớp \texttt{trees}.
+    \item \textbf{Thống kê điểm ảnh:} trung bình và độ lệch chuẩn theo từng kênh R, G, B, tính trên tập train (sau khi đã tách tập validation), với giá trị điểm ảnh trong $[0, 1]$. Phân phối của từng kênh được thể hiện ở Hình~\ref{fig:eda-hist}.
 \end{itemize}
 
 Độ phân giải $32\times32$ của CIFAR-100 khiến các chi tiết cục bộ trong ảnh rất hạn chế. Đây cũng là điểm khác biệt so với ảnh $224\times224$ mà cả hai mô hình pretrained được học trên đó, ảnh hưởng đến stem của ResNet-34 (Mục~\ref{subsec:cnn}) và positional embedding của ViT-S/8 (Mục~\ref{subsec:vit}).
 
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.75\linewidth]{images/eda_superclass.pdf}
+    \caption{Tám ảnh ngẫu nhiên của mỗi lớp trong siêu lớp \emph{trees}, lấy từ tập train gốc. Các lớp cùng siêu lớp có hình dạng và bối cảnh rất giống nhau.}
+    \label{fig:eda-superclass}
+\end{figure}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\linewidth]{images/eda_pixel_hist.pdf}
+    \caption{Phân phối giá trị điểm ảnh theo từng kênh trên tập train ($45\,000$ ảnh). Đường nét đứt là giá trị trung bình $\mu$ của kênh.}
+    \label{fig:eda-hist}
+\end{figure}
+
 \begin{table}[htbp]
     \centering
-    \caption{Tóm tắt tập dữ liệu CIFAR-100. Thống kê điểm ảnh được tính trên tập train ($45\,000$ ảnh).}
+    \caption{Tóm tắt tập dữ liệu CIFAR-100}
     \label{tab:eda}
     \begin{tabular}{ll}
         \toprule
@@ -453,7 +477,7 @@ Từ $50\,000$ ảnh của tập train gốc, nhóm tách ngẫu nhiên $10\%$ t
 
 \begin{table}[htbp]
     \centering
-    \caption{Số ảnh trong tập con train theo tỉ lệ dữ liệu. Tập validation ($5\,000$ ảnh) và tập test ($10\,000$ ảnh) không đổi.}
+    \caption{Số ảnh trong tập con train theo tỉ lệ dữ liệu}
     \label{tab:fractions}
     \begin{tabular}{rrc}
         \toprule
@@ -471,7 +495,7 @@ Từ $50\,000$ ảnh của tập train gốc, nhóm tách ngẫu nhiên $10\%$ t
 Ở mức $1\%$, mỗi lớp chỉ có $4$--$5$ ảnh train. Đây gần như là bài toán few-shot, đủ khắc nghiệt để thấy rõ vai trò của inductive bias và của tiền huấn luyện.
 
 \paragraph{Tiền xử lý.}
-Ảnh được chuyển về tensor với giá trị trong $[0, 1]$, rồi chuẩn hóa theo từng kênh bằng trung bình $(0.485, 0.456, 0.406)$ và độ lệch chuẩn $(0.229, 0.224, 0.225)$ của ImageNet. Các mô hình pretrained được học với đúng phép chuẩn hóa này nên giữ nguyên giúp phân phối đầu vào khớp với lúc tiền huấn luyện. Để giữ đồng nhất giữa các cấu hình, nhóm cũng áp dụng cùng phép chuẩn hóa cho các mô hình scratch và baseline. Thống kê của CIFAR-100 ở Bảng~\ref{tab:eda} vì thế chỉ mang tính mô tả. Ảnh giữ nguyên kích thước $32\times32$, không phóng to lên độ phân giải tiền huấn luyện. Khi huấn luyện, các mô hình sâu được áp dụng thêm data augmentation trên tập train (Bảng~\ref{tab:augmentation}). Tập validation và tập test chỉ qua bước chuẩn hóa.
+Ảnh được chuyển về tensor với giá trị trong $[0, 1]$, rồi chuẩn hóa theo từng kênh bằng trung bình $(0.485, 0.456, 0.406)$ và độ lệch chuẩn $(0.229, 0.224, 0.225)$ của ImageNet~\cite{imagenet}. Các mô hình pretrained được học với đúng phép chuẩn hóa này nên giữ nguyên giúp phân phối đầu vào khớp với lúc tiền huấn luyện. Để giữ đồng nhất giữa các cấu hình, nhóm cũng áp dụng cùng phép chuẩn hóa cho các mô hình scratch và baseline. Thống kê của CIFAR-100 ở Bảng~\ref{tab:eda} vì thế chỉ mang tính mô tả. Ảnh giữ nguyên kích thước $32\times32$, không phóng to lên độ phân giải tiền huấn luyện. Khi huấn luyện, các mô hình sâu được áp dụng thêm data augmentation trên tập train (Bảng~\ref{tab:augmentation}). Tập validation và tập test chỉ qua bước chuẩn hóa.
 
 \subsection{Mô hình}
 \label{subsec:models}
@@ -789,8 +813,8 @@ Bảng~\ref{tab:contribution} tổng hợp công việc và tỉ lệ đóng gó
         \toprule
         Thành viên       & MSHV    & Công việc                                                                                                                                                                                                                                                                                                                     & Đóng góp (\%) \\
         \midrule
-        Lê Hữu Trọng     & 2470578 & Lập trình baseline logistic và ResNet-34 (scratch, pretrained); chạy $21$ thí nghiệm chính của hai mô hình này trên mọi tỉ lệ dữ liệu và $3$ thí nghiệm ablation augmentation; cài đặt Grad-CAM và hình trực quan hóa dự đoán; phân tích thời gian mỗi epoch; viết báo cáo phần kiến trúc, thí nghiệm và phân tích định tính. & 50            \\
-        Phạm Đức Duy Anh & 2470748 & Lập trình ViT-S/8 (scratch, pretrained); xây dựng dataset CIFAR-100, sinh cấu hình và script đánh giá test; chạy $14$ thí nghiệm của ViT-S/8; cài đặt attention rollout; viết báo cáo phần dữ liệu, phần kiến trúc, đánh giá và tổng hợp số liệu.                                                                             & 50            \\
+        Lê Hữu Trọng     & 2470578 & Lập trình baseline logistic và ResNet-34 (scratch, pretrained), chạy $21$ thí nghiệm chính của hai mô hình này trên mọi tỉ lệ dữ liệu và $3$ thí nghiệm ablation augmentation, cài đặt Grad-CAM và hình trực quan hóa dự đoán, phân tích thời gian mỗi epoch, viết báo cáo phần kiến trúc, thí nghiệm và phân tích định tính. & 50            \\
+        Phạm Đức Duy Anh & 2470748 & Lập trình ViT-S/8 (scratch, pretrained), xây dựng dataset CIFAR-100, sinh cấu hình và script đánh giá test, chạy $14$ thí nghiệm của ViT-S/8, cài đặt attention rollout, viết báo cáo phần dữ liệu, phần kiến trúc, đánh giá và tổng hợp số liệu.                                                                             & 50            \\
         \bottomrule
     \end{tabular}
 \end{table}

@@ -93,7 +93,7 @@
 \begin{frame}{Thí nghiệm: ma trận thiết kế}
     \vfill
     \centering
-    \begin{table}
+    \begin{table}                                                                                                            
         \centering
         \large
         \setlength{\tabcolsep}{8pt}
@@ -133,7 +133,7 @@
     \end{tabular}\\[0.6em]
     \begin{minipage}{0.88\textwidth}
         \begin{block}{Giao thức chung}
-            \begin{itemize}
+            \begin{itemize}                                                                                                            
                 \item Cùng một bộ siêu tham số cho mọi mô hình, cố định trước.
                 \item Chọn checkpoint theo validation accuracy, test accuracy chỉ báo cáo một lần.
                 \item Baseline không dùng augmentation.
@@ -146,7 +146,7 @@
 \begin{frame}{Kết quả chính}
     \begin{columns}[c]
         \column{0.59\textwidth}
-        \begin{table}
+        \begin{table}                                                                                                            
             \centering
             \footnotesize
             \setlength{\tabcolsep}{2pt}
@@ -173,7 +173,7 @@
 \begin{frame}{Grad-CAM và attention}
     \vfill
     \centering
-    \begin{figure}
+    \begin{figure}                                                                                                            
         \centering
         \includegraphics[height=5.9cm,keepaspectratio]{images/gradcam_attention.pdf}
         \caption{Grad-CAM của ResNet-34 và attention rollout của ViT-S/8.}
@@ -184,7 +184,7 @@
 % ---- Slide 10: Chi phí tính toán ----
 \begin{frame}{Đánh đổi độ chính xác và chi phí}
     \centering
-    \begin{table}
+    \begin{table}                                                                                                            
         \centering
         \normalsize
         \setlength{\tabcolsep}{8pt}
@@ -210,7 +210,7 @@
 % ---- Slide 11: Ablation ----
 \begin{frame}{Ablation}
     \centering
-    \begin{table}
+    \begin{table}                                                                                                            
         \centering
         \normalsize
         \setlength{\tabcolsep}{6pt}
@@ -227,7 +227,7 @@
 
 % ---- Slide 12: Kết luận ----
 \begin{frame}[c]{Kết luận}
-    \begin{itemize}
+    \begin{itemize}                                                                                                            
         \item Ở dữ liệu nhỏ, việc \textbf{có pretrain} ảnh hưởng đến accuracy nhiều hơn việc chọn CNN hay ViT.
         \item ViT huấn luyện từ đầu không có lợi thế so với ResNet-34 trong thiết lập này.
         \item ViT pretrained tốt nhất, đổi lại FLOPs gấp $\approx 4.8\times$.
