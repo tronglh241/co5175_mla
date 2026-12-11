@@ -6,11 +6,13 @@
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{makecell}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
 
 \usetheme{Boadilla}
 \setbeamertemplate{navigation symbols}{}
 \setbeamertemplate{footline}[frame number]
-\setbeamertemplate{caption}[numbered]
+\setbeamertemplate{caption}{{\centering{\usebeamercolor[fg]{caption name}\usebeamerfont*{caption name}\insertcaptionname~\insertcaptionnumber:}~\insertcaption\par}}
 
 \definecolor{accent}{HTML}{1F4E79}
 \setbeamercolor{structure}{fg=accent}
@@ -30,7 +32,7 @@
 \newcommand{\figph}[3]{%
   \fbox{\parbox[c][#2][c]{#1}{\centering\color{gray}\footnotesize #3}}}
 
-\title{CNN và Vision Transformer\\trong Phân loại Hình ảnh}
+\title{CNN và Vision Transformer trong Phân loại Hình ảnh}
 \author{Lê Hữu Trọng \and Phạm Đức Duy Anh}
 \institute{CO5175 -- Học Máy và Ứng Dụng}
 \date{Tháng 12/2026}
@@ -44,7 +46,7 @@
         {\small TRƯỜNG ĐẠI HỌC BÁCH KHOA}\\[0.6em]
         \includegraphics[width=1.6cm]{images/logo.png}\\[0.6em]
         {\small Học Máy và Ứng Dụng (CO5175)}\\[0.8em]
-        {\Large\bfseries\color{accent} CNN và Vision Transformer\\[0.2em] trong Phân loại Hình ảnh}\\[0.9em]
+        {\Large\bfseries\color{accent} CNN và Vision Transformer trong Phân loại Hình ảnh}\\[0.9em]
         {\small
             \begin{tabular}{r@{\hspace{0.9em}}c@{\hspace{0.9em}}l}
                 Lê Hữu Trọng     & \textbullet & MSHV: 2470578 \\
@@ -57,43 +59,311 @@
 %==================== SLIDE 2: NỘI DUNG ====================
 \begin{frame}{Nội dung}
     \vfill
-    \centering
     \large
-    \begin{tabular}{@{}r@{\hspace{0.9em}}l@{}}
-        1. & Giới thiệu                           \\[0.35em]
-        2. & Mô hình                              \\[0.15em]
-           & \hspace{1.4em}2.1 ResNet             \\[0.15em]
-           & \hspace{1.4em}2.2 Vision Transformer \\[0.35em]
-        3. & Tập dữ liệu                          \\[0.35em]
-        4. & Thí nghiệm                           \\[0.35em]
-        5. & Kết quả                              \\[0.35em]
-        6. & Kết luận                             \\
+    \hspace*{1.5em}    \begin{tabular}{@{}r@{\hspace{0.9em}}l@{}}
+        1. & Giới thiệu  \\[0.35em]
+        2. & Mô hình     \\[0.35em]
+        3. & Tập dữ liệu \\[0.35em]
+        4. & Thí nghiệm  \\[0.35em]
+        5. & Kết quả     \\[0.35em]
+        6. & Kết luận    \\
     \end{tabular}
     \vfill
 \end{frame}
 
-%==================== PHẦN NGƯỜI 1 (PLACEHOLDER) ====================
-% ---- Slide 3: Giới thiệu ----
-\begin{frame}{Giới thiệu}
-    \vfill
+%==================== PHẦN 1--3: GIỚI THIỆU, MÔ HÌNH, TẬP DỮ LIỆU ====================
+% ---- Slide 3: Phân loại ảnh và hai mô hình ----
+\begin{frame}{Giới thiệu: bài toán phân loại ảnh}
+    \begin{center}
+        \begin{tikzpicture}[
+                box/.style={draw=accent, rounded corners=3pt, fill=accent!8, minimum height=0.9cm, align=center, font=\footnotesize},
+                arrow/.style={-{Stealth[length=2mm]}, thick, accent}
+            ]
+            \node[box, minimum width=2.2cm] (img) {Ảnh \(\mathbf{x}\)\\\(3\times32\times32\)};
+            \node[box, minimum width=2.6cm, right=0.8cm of img, fill=accent, text=white] (model) {Mô hình \(f_\theta\)\\CNN hoặc ViT};
+            \node[box, minimum width=2.2cm, right=0.8cm of model] (logit) {Logit \(\mathbf{z}\)\\\(\in \mathbb{R}^{100}\)};
+            \node[box, minimum width=2.2cm, right=1.5cm of logit] (label) {Nhãn \(\hat{y}\)\\\(\arg\max_k p(k\mid\mathbf{x})\)};
+            \draw[arrow] (img) -- (model);
+            \draw[arrow] (model) -- (logit);
+            \draw[arrow] (logit) -- node[above, font=\scriptsize, text=black] {softmax} (label);
+        \end{tikzpicture}
+    \end{center}
+    \vspace{0.3em}
+    \begin{columns}[t]
+        \column{0.48\textwidth}
+        \begin{block}{CNN}
+            \begin{itemize}
+                \item Tích chập trượt trên vùng lân cận nhỏ
+                \item Đặc trưng phân cấp: cạnh, kết cấu, rồi vật thể
+                \item Đại diện: \textbf{ResNet-34} (He et al., 2016), \(21.34\)M tham số
+            \end{itemize}
+        \end{block}
+        \column{0.48\textwidth}
+        \begin{block}{ViT}
+            \begin{itemize}
+                \item Chia ảnh thành patch, xử lý chuỗi token
+                \item Self-attention học quan hệ toàn cục giữa các patch
+                \item Đại diện: \textbf{ViT-S/8} (Dosovitskiy et al., 2021), \(21.41\)M tham số
+            \end{itemize}
+        \end{block}
+    \end{columns}
+    \vspace{0.4em}
+    \centering
+    \footnotesize
+    ResNet-34 và ViT-S/8 có số tham số gần như bằng nhau \(\Rightarrow\) khác biệt chủ yếu nằm ở \textbf{kiến trúc}
 \end{frame}
 
-% ---- Slide 4: Mô hình ----
-\begin{frame}{Mô hình}
-    \vfill
+% ---- Slide 4: Inductive bias ----
+\begin{frame}{Giới thiệu: inductive bias}
+    \begin{block}{Inductive bias}
+        Các giả định mà mô hình mang sẵn để tổng quát hóa từ dữ liệu huấn luyện sang dữ liệu mới.
+    \end{block}
+    \vspace{0.6em}
+    \begin{columns}[t]
+        \column{0.48\textwidth}
+        \textbf{Mạnh}
+        \begin{itemize}
+            \item Thu hẹp không gian giả thuyết
+            \item Học tốt với ít dữ liệu
+            \item Bị giới hạn nếu giả định sai
+        \end{itemize}
+        \column{0.48\textwidth}
+        \textbf{Yếu}
+        \begin{itemize}
+            \item Không gian giả thuyết rộng
+            \item Linh hoạt khi có nhiều dữ liệu
+            \item Dễ overfit khi dữ liệu ít
+        \end{itemize}
+    \end{columns}
+    \vspace{0.8em}
+    \centering
+    Inductive bias \(\approx\) tri thức tiên nghiệm \(\Rightarrow\) \textbf{thay thế một phần dữ liệu}
 \end{frame}
 
-% ---- Slide 5: Tập dữ liệu ----
-\begin{frame}{Tập dữ liệu}
-    \vfill
+% ---- Slide 5: CNN và ViT ----
+\begin{frame}{Giới thiệu: So sánh inductive bias giữa CNN và ViT}
+    \begin{columns}[t]
+        \column{0.48\textwidth}
+        \begin{block}{CNN: inductive bias mạnh}
+            \begin{itemize}
+                \item \textbf{Tính cục bộ:} kernel \(k\times k\) chỉ nhìn vùng lân cận
+                \item \textbf{Đồng biến tịnh tiến:} chia sẻ trọng số trên mọi vị trí
+                \item Vùng tiếp nhận mở rộng theo độ sâu
+            \end{itemize}
+        \end{block}
+        \column{0.48\textwidth}
+        \begin{block}{ViT: inductive bias yếu}
+            \begin{itemize}
+                \item Self-attention nối \textbf{mọi cặp patch} ngay từ khối đầu
+                \item Gần như không có tính cục bộ hay tịnh tiến sẵn
+                \item Vị trí chỉ đến từ positional embedding học được
+            \end{itemize}
+        \end{block}
+    \end{columns}
+    \vspace{0.9em}
+    \begin{center}
+        \begin{minipage}{0.9\textwidth}
+            \begin{block}{Câu hỏi trung tâm}
+                Pretraining đưa tri thức tiên nghiệm vào mô hình \emph{qua dữ liệu} thay vì \emph{qua kiến trúc}.
+                Khi dữ liệu ít: inductive bias của CNN hay pretraining cho ViT quan trọng hơn?
+            \end{block}
+        \end{minipage}
+    \end{center}
 \end{frame}
 
-%==================== PHẦN CỦA BẠN (SLIDE 6--12) ====================
-% ---- Slide 6: Ma trận thực nghiệm ----
+% ---- Slide 6: Câu hỏi nghiên cứu ----
+\begin{frame}{Giới thiệu: câu hỏi nghiên cứu}
+    \begin{itemize}
+        \setlength{\itemsep}{0.6em}
+        \item \textbf{RQ1 -- Dữ liệu:} khoảng cách CNN--ViT thay đổi thế nào theo tỉ lệ dữ liệu, ở chế độ scratch và pretrained?
+        \item \textbf{RQ2 -- Pretraining:} pretraining bù đắp được bao nhiêu cho việc ViT thiếu inductive bias?
+        \item \textbf{RQ3 -- Cục bộ và toàn cục:} hai mô hình tập trung vào vùng nào của ảnh (Grad-CAM và attention rollout)?
+        \item \textbf{RQ4 -- Chi phí:} ViT phải trả giá bao nhiêu về tham số, FLOPs và thời gian?
+    \end{itemize}
+\end{frame}
+
+% ---- Slide 7: Baseline logistic regression ----
+\begin{frame}{Mô hình: baseline logistic regression}
+    \begin{center}
+        \begin{tikzpicture}[
+                box/.style={draw=accent, rounded corners=3pt, fill=accent!8, minimum height=0.9cm, align=center, font=\footnotesize},
+                arrow/.style={-{Stealth[length=2mm]}, thick, accent}
+            ]
+            \node[box, minimum width=2.2cm] (img) {Ảnh \(\mathbf{x}\)\\\(3\times32\times32\)};
+            \node[box, minimum width=2.2cm, right=1.3cm of img] (vec) {Vector \(\mathbf{x}'\)\\\(\in\mathbb{R}^{3072}\)};
+            \node[box, minimum width=2.6cm, right=0.8cm of vec, fill=accent, text=white] (lin) {Tuyến tính\\\(\mathbf{z} = \mathbf{W}\mathbf{x}' + \mathbf{b}\)};
+            \node[box, minimum width=2.2cm, right=1.5cm of lin] (prob) {Xác suất\\\(p(k\mid\mathbf{x})\)};
+            \draw[arrow] (img) -- node[above, font=\scriptsize, text=black] {flatten} (vec);
+            \draw[arrow] (vec) -- (lin);
+            \draw[arrow] (lin) -- node[above, font=\scriptsize, text=black] {softmax} (prob);
+        \end{tikzpicture}
+    \end{center}
+    \vspace{0.3em}
+    \begin{columns}[t]
+        \column{0.48\textwidth}
+        \begin{block}{Đặc điểm}
+            \begin{itemize}
+                \item \(\mathbf{W}\in\mathbb{R}^{100\times3072}\), \(\mathbf{b}\in\mathbb{R}^{100}\): \(0.31\)M tham số
+                \item Không có lớp ẩn, không có hàm kích hoạt
+                \item Không dùng augmentation
+            \end{itemize}
+        \end{block}
+        \column{0.48\textwidth}
+        \begin{block}{Vai trò}
+            \begin{itemize}
+                \item Mốc dưới để đo phần cải thiện của mạng sâu
+                \item Flatten làm mất cấu trúc không gian 2D
+                \item Mỗi lớp chỉ là một siêu phẳng trên không gian điểm ảnh
+            \end{itemize}
+        \end{block}
+    \end{columns}
+\end{frame}
+
+% ---- Slide 8: ResNet-34 ----
+\begin{frame}{Mô hình: ResNet-34}
+    \begin{columns}[c]
+        \column{0.5\textwidth}
+        \textbf{Khối residual}
+        \[
+            \mathbf{y} = \sigma\big(\mathcal{F}(\mathbf{x}) + \mathbf{x}\big)
+        \]
+        \begin{itemize}
+            \item \(\mathcal{F}\): hai tích chập \(3\times3\) + BN + ReLU
+            \item Kết nối tắt giúp mạng sâu dễ tối ưu
+            \item \(3, 4, 6, 3\) khối, \(21.34\)M tham số
+        \end{itemize}
+        \vspace{0.4em}
+        \begin{block}{Ảnh \(32\times32\)}
+            Giữ nguyên stem ImageNet để nạp được trọng số pretrained \(\Rightarrow\) còn \(8\times8\) sau stem, \(1\times1\) ở \texttt{layer4}.
+        \end{block}
+        \column{0.46\textwidth}
+        \begin{table}
+            \centering
+            \footnotesize
+            \setlength{\tabcolsep}{4pt}
+            \begin{tabular}{@{}lc@{}}
+                \toprule
+                Giai đoạn                     & Đầu ra                 \\
+                \midrule
+                Ảnh vào                       & \(3\times32\times32\)  \\
+                \texttt{conv1} \(7\times7\)/2 & \(64\times16\times16\) \\
+                \texttt{maxpool} /2           & \(64\times8\times8\)   \\
+                \texttt{layer1} (3 khối)      & \(64\times8\times8\)   \\
+                \texttt{layer2} (4 khối)      & \(128\times4\times4\)  \\
+                \texttt{layer3} (6 khối)      & \(256\times2\times2\)  \\
+                \texttt{layer4} (3 khối)      & \(512\times1\times1\)  \\
+                avgpool + fc                  & \(100\)                \\
+                \bottomrule
+            \end{tabular}
+            \caption{Kích thước đầu ra của ResNet-34 với ảnh \(32\times32\).}
+        \end{table}
+    \end{columns}
+\end{frame}
+
+% ---- Slide 9: Vision Transformer ----
+\begin{frame}{Mô hình: ViT-S/8}
+    \begin{columns}[c]
+        \column{0.52\textwidth}
+        \textbf{Ảnh thành chuỗi token}
+        \[
+            N = \frac{H}{P}\cdot\frac{W}{P} = \frac{32}{8}\cdot\frac{32}{8} = 16 \text{ patch} \; (+1 \text{ CLS})
+        \]
+        \textbf{Self-attention}
+        \[
+            \mathbf{A} = \operatorname{softmax}\!\left(\frac{\mathbf{Q}\mathbf{K}^\top}{\sqrt{d_h}}\right),
+            \qquad \operatorname{head} = \mathbf{A}\mathbf{V}
+        \]
+        \begin{itemize}
+            \item \(\mathbf{A}\) tính lại cho từng ảnh, phủ toàn ảnh
+            \item \(12\) khối, \(6\) head, \(D = 384\), \(21.41\)M tham số
+        \end{itemize}
+        \column{0.44\textwidth}
+        \begin{block}{Positional embedding}
+            Pretrained ở \(224\times224\): lưới \(28\times28\) \(\rightarrow\) nội suy về \(4\times4\).
+            Mỗi patch phủ \(\approx 1/16\) ảnh thay vì \(1/784\).
+        \end{block}
+        \vspace{0.4em}
+        \begin{block}{So với CNN}
+            Cấu trúc 2D chỉ còn ở bước tách patch và positional embedding, còn lại phải \textbf{học từ dữ liệu}.
+        \end{block}
+    \end{columns}
+\end{frame}
+
+% ---- Slide 10: Chiến lược khởi tạo ----
+\begin{frame}{Mô hình: chiến lược khởi tạo}
+    \begin{table}
+        \centering
+        \footnotesize
+        \setlength{\tabcolsep}{6pt}
+        \begin{tabular}{@{}lll@{}}
+            \toprule
+                                      & \textbf{Scratch}                & \textbf{Pretrained}                                      \\
+            \midrule
+            ResNet-34\footnotemark[1] & Khởi tạo He\footnotemark[2]     & ImageNet-1k, \textbf{có giám sát}                        \\
+            ViT-S/8\footnotemark[3]   & Truncated normal                & ImageNet-1k, \textbf{tự giám sát} (DINO\footnotemark[4]) \\
+            \midrule
+            Tri thức                  & Chỉ từ inductive bias kiến trúc & Inductive bias + đặc trưng học từ dữ liệu lớn            \\
+            \bottomrule
+        \end{tabular}
+        \caption{Chiến lược khởi tạo của hai mô hình.}
+    \end{table}
+    \footnotetext[1]{K. He et al. Deep Residual Learning for Image Recognition. CVPR 2016.}
+    \footnotetext[2]{K. He et al. Delving Deep into Rectifiers. ICCV 2015.}
+    \footnotetext[3]{A. Dosovitskiy et al. An Image is Worth 16x16 Words. ICLR 2021.}
+    \footnotetext[4]{M. Caron et al. Emerging Properties in Self-Supervised Vision Transformers. ICCV 2021.}
+    \centering
+    \begin{minipage}{0.9\textwidth}
+        \begin{block}{DINO}
+            Student khớp với teacher (EMA) trên nhiều góc nhìn của cùng ảnh, không cần nhãn.
+        \end{block}
+    \end{minipage}
+\end{frame}
+
+% ---- Slide 11: Tập dữ liệu ----
+\begin{frame}{Tập dữ liệu: CIFAR-100}
+    \begin{columns}[c]
+        \column{0.48\textwidth}
+        \begin{itemize}
+            \item \(100\) lớp (\(20\) siêu lớp), ảnh RGB \(32\times32\)
+            \item Train gốc \(50\,000\) (stratified):
+                  \begin{itemize}
+                      \item Train \(45\,000\) (\(450\) ảnh/lớp)
+                      \item Validation \(5\,000\) (\(50\) ảnh/lớp)
+                  \end{itemize}
+            \item Test \(10\,000\), chỉ dùng đánh giá cuối
+        \end{itemize}
+        \begin{table}
+            \centering
+            \footnotesize
+            \setlength{\tabcolsep}{5pt}
+            \begin{tabular}{@{}rrc@{}}
+                \toprule
+                Tỉ lệ & Ảnh train   & Ảnh/lớp        \\
+                \midrule
+                1\%   & \(450\)     & \(4\)--\(5\)   \\
+                5\%   & \(2\,250\)  & \(22\)--\(23\) \\
+                10\%  & \(4\,500\)  & \(45\)         \\
+                50\%  & \(22\,500\) & \(225\)        \\
+                100\% & \(45\,000\) & \(450\)        \\
+                \bottomrule
+            \end{tabular}
+            \caption{Số ảnh train theo tỉ lệ dữ liệu.}
+        \end{table}
+        \column{0.5\textwidth}
+        \begin{figure}
+            \centering
+            \includegraphics[width=\linewidth]{images/eda_superclass.pdf}
+            \caption{Các mẫu dữ liệu của siêu lớp \emph{trees}.}
+        \end{figure}
+    \end{columns}
+\end{frame}
+
+%==================== PHẦN 4--6: THÍ NGHIỆM, KẾT QUẢ, KẾT LUẬN ====================
+% ---- Slide 12: Ma trận thực nghiệm ----
 \begin{frame}{Thí nghiệm: ma trận thiết kế}
     \vfill
     \centering
-    \begin{table}                                                                                                            
+    \begin{table}
         \centering
         \large
         \setlength{\tabcolsep}{8pt}
@@ -113,7 +383,7 @@
     \vfill
 \end{frame}
 
-% ---- Slide 7: Cấu hình huấn luyện ----
+% ---- Slide 13: Cấu hình huấn luyện ----
 \begin{frame}{Thí nghiệm: cấu hình huấn luyện}
     \centering
     \footnotesize
@@ -133,8 +403,8 @@
     \end{tabular}\\[0.6em]
     \begin{minipage}{0.88\textwidth}
         \begin{block}{Giao thức chung}
-            \begin{itemize}                                                                                                            
-                \item Cùng một bộ siêu tham số cho mọi mô hình, cố định trước.
+            \begin{itemize}
+                \item Cùng giao thức huấn luyện cho mọi mô hình, siêu tham số cố định trước theo từng chế độ.
                 \item Chọn checkpoint theo validation accuracy, test accuracy chỉ báo cáo một lần.
                 \item Baseline không dùng augmentation.
             \end{itemize}
@@ -142,11 +412,11 @@
     \end{minipage}
 \end{frame}
 
-% ---- Slide 8: Kết quả chính ----
+% ---- Slide 14: Kết quả chính ----
 \begin{frame}{Kết quả chính}
     \begin{columns}[c]
         \column{0.59\textwidth}
-        \begin{table}                                                                                                            
+        \begin{table}
             \centering
             \footnotesize
             \setlength{\tabcolsep}{2pt}
@@ -164,16 +434,19 @@
             \caption{Accuracy trên tập test CIFAR-100.}
         \end{table}
         \column{0.39\textwidth}
-        \centering
-        \includegraphics[height=4.6cm,keepaspectratio]{images/test_accuracy.pdf}
+        \begin{figure}
+            \centering
+            \includegraphics[height=4.6cm,keepaspectratio]{images/test_accuracy.pdf}
+            \caption{Learning curve theo tỉ lệ dữ liệu.}
+        \end{figure}
     \end{columns}
 \end{frame}
 
-% ---- Slide 9: Grad-CAM và attention ----
+% ---- Slide 15: Grad-CAM và attention ----
 \begin{frame}{Grad-CAM và attention}
     \vfill
     \centering
-    \begin{figure}                                                                                                            
+    \begin{figure}
         \centering
         \includegraphics[height=5.9cm,keepaspectratio]{images/gradcam_attention.pdf}
         \caption{Grad-CAM của ResNet-34 và attention rollout của ViT-S/8.}
@@ -181,10 +454,10 @@
     \vfill
 \end{frame}
 
-% ---- Slide 10: Chi phí tính toán ----
+% ---- Slide 16: Chi phí tính toán ----
 \begin{frame}{Đánh đổi độ chính xác và chi phí}
     \centering
-    \begin{table}                                                                                                            
+    \begin{table}
         \centering
         \normalsize
         \setlength{\tabcolsep}{8pt}
@@ -207,10 +480,10 @@
     \end{minipage}
 \end{frame}
 
-% ---- Slide 11: Ablation ----
+% ---- Slide 17: Ablation ----
 \begin{frame}{Ablation}
     \centering
-    \begin{table}                                                                                                            
+    \begin{table}
         \centering
         \normalsize
         \setlength{\tabcolsep}{6pt}
@@ -225,16 +498,36 @@
     \end{table}
 \end{frame}
 
-% ---- Slide 12: Kết luận ----
+% ---- Slide 18: Kết luận ----
 \begin{frame}[c]{Kết luận}
-    \begin{itemize}                                                                                                            
+    \begin{itemize}
         \item Ở dữ liệu nhỏ, việc \textbf{có pretrain} ảnh hưởng đến accuracy nhiều hơn việc chọn CNN hay ViT.
         \item ViT huấn luyện từ đầu không có lợi thế so với ResNet-34 trong thiết lập này.
         \item ViT pretrained tốt nhất, đổi lại FLOPs gấp $\approx 4.8\times$.
     \end{itemize}
 \end{frame}
 
-% ---- Slide 13: Cảm ơn ----
+% ---- Slide 19: Tài liệu tham khảo ----
+\begin{frame}{Tài liệu tham khảo}
+    \scriptsize
+    \setbeamertemplate{enumerate item}{[\insertenumlabel]}
+    \begin{enumerate}
+        \setlength{\itemsep}{0.25em}
+        \item S. Abnar, W. Zuidema. Quantifying Attention Flow in Transformers. ACL 2020.
+        \item M. Caron et al. Emerging Properties in Self-Supervised Vision Transformers. ICCV 2021.
+        \item J. Deng et al. ImageNet: A Large-Scale Hierarchical Image Database. CVPR 2009.
+        \item A. Dosovitskiy et al. An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale. ICLR 2021.
+        \item K. He, X. Zhang, S. Ren, J. Sun. Delving Deep into Rectifiers: Surpassing Human-Level Performance on ImageNet Classification. ICCV 2015.
+        \item K. He, X. Zhang, S. Ren, J. Sun. Deep Residual Learning for Image Recognition. CVPR 2016.
+        \item A. Krizhevsky. Learning Multiple Layers of Features from Tiny Images. Technical report, 2009.
+        \item I. Loshchilov, F. Hutter. Decoupled Weight Decay Regularization. ICLR 2019.
+        \item R. R. Selvaraju et al. Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization. ICCV 2017.
+        \item A. Vaswani et al. Attention Is All You Need. NeurIPS 2017.
+        \item R. Wightman. PyTorch Image Models. GitHub repository, 2019.
+    \end{enumerate}
+\end{frame}
+
+% ---- Slide 20: Cảm ơn ----
 \begin{frame}[plain]
     \vspace*{\fill}
     \vspace*{0.5cm}
