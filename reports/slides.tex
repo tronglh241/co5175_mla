@@ -75,13 +75,14 @@
 % ---- Slide 3: Phân loại ảnh và hai mô hình ----
 \begin{frame}{Giới thiệu: bài toán phân loại ảnh}
     \begin{center}
+        Cho ảnh \(\mathbf{x}\), dự đoán nhãn \(y \in \{1, \dots, K\}\), với \(K\) là số nhãn\\[0.6em]
         \begin{tikzpicture}[
                 box/.style={draw=accent, rounded corners=3pt, fill=accent!8, minimum height=0.9cm, align=center, font=\footnotesize},
                 arrow/.style={-{Stealth[length=2mm]}, thick, accent}
             ]
-            \node[box, minimum width=2.2cm] (img) {Ảnh \(\mathbf{x}\)\\\(3\times32\times32\)};
+            \node[box, minimum width=2.2cm] (img) {Ảnh \(\mathbf{x}\)\\\(\in \mathbb{R}^{C\times H\times W}\)};
             \node[box, minimum width=2.6cm, right=0.8cm of img, fill=accent, text=white] (model) {Mô hình \(f_\theta\)\\CNN hoặc ViT};
-            \node[box, minimum width=2.2cm, right=0.8cm of model] (logit) {Logit \(\mathbf{z}\)\\\(\in \mathbb{R}^{100}\)};
+            \node[box, minimum width=2.2cm, right=0.8cm of model] (logit) {Logit \(\mathbf{z}\)\\\(\in \mathbb{R}^{K}\)};
             \node[box, minimum width=2.2cm, right=1.5cm of logit] (label) {Nhãn \(\hat{y}\)\\\(\arg\max_k p(k\mid\mathbf{x})\)};
             \draw[arrow] (img) -- (model);
             \draw[arrow] (model) -- (logit);
@@ -95,7 +96,7 @@
             \begin{itemize}
                 \item Tích chập trượt trên vùng lân cận nhỏ
                 \item Đặc trưng phân cấp: cạnh, kết cấu, rồi vật thể
-                \item Đại diện: \textbf{ResNet-34} (He et al., 2016), \(21.34\)M tham số
+                \item Đại diện: \textbf{ResNet-34}\footnotemark[1]
             \end{itemize}
         \end{block}
         \column{0.48\textwidth}
@@ -103,14 +104,12 @@
             \begin{itemize}
                 \item Chia ảnh thành patch, xử lý chuỗi token
                 \item Self-attention học quan hệ toàn cục giữa các patch
-                \item Đại diện: \textbf{ViT-S/8} (Dosovitskiy et al., 2021), \(21.41\)M tham số
+                \item Đại diện: \textbf{ViT-S/8}\footnotemark[2]
             \end{itemize}
         \end{block}
     \end{columns}
-    \vspace{0.4em}
-    \centering
-    \footnotesize
-    ResNet-34 và ViT-S/8 có số tham số gần như bằng nhau \(\Rightarrow\) khác biệt chủ yếu nằm ở \textbf{kiến trúc}
+    \footnotetext[1]{K. He et al. Deep Residual Learning for Image Recognition. CVPR 2016.}
+    \footnotetext[2]{A. Dosovitskiy et al. An Image is Worth 16x16 Words. ICLR 2021.}
 \end{frame}
 
 % ---- Slide 4: Inductive bias ----
@@ -211,7 +210,7 @@
         \column{0.48\textwidth}
         \begin{block}{Vai trò}
             \begin{itemize}
-                \item Mốc dưới để đo phần cải thiện của mạng sâu
+                \item Baseline để đo phần cải thiện của mô hình học sâu
                 \item Flatten làm mất cấu trúc không gian 2D
                 \item Mỗi lớp chỉ là một siêu phẳng trên không gian điểm ảnh
             \end{itemize}
@@ -229,7 +228,7 @@
         \]
         \begin{itemize}
             \item \(\mathcal{F}\): hai tích chập \(3\times3\) + BN + ReLU
-            \item Kết nối tắt giúp mạng sâu dễ tối ưu
+            \item Skip connection giúp mạng sâu dễ tối ưu
             \item \(3, 4, 6, 3\) khối, \(21.34\)M tham số
         \end{itemize}
         \vspace{0.4em}
