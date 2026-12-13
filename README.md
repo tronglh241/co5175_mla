@@ -6,8 +6,8 @@ classification**.
 ## Contents
 
 - [Environment setup](#environment-setup)
-- [Tested environment](#tested-environment)
 - [Running experiments](#running-experiments)
+- [Downloading checkpoints and logs](#downloading-checkpoints-and-logs)
 - [Building the report](#building-the-report)
 
 ## Environment setup
@@ -53,25 +53,6 @@ flame --help
 The first command prints the installed PyTorch version, followed by `True` if
 a GPU is available to PyTorch.
 
-## Tested environment
-
-All reported results were produced with the following configuration:
-
-| Component        | Version                                  |
-| ---------------- | ---------------------------------------- |
-| OS               | Zorin OS 17.3 (Linux kernel 6.8.0)       |
-| CPU              | Intel Core i7-10750H                     |
-| GPU              | NVIDIA GeForce RTX 2060 (6 GB, sm_75)    |
-| NVIDIA driver    | 570.195.03                               |
-| Python           | 3.12.16                                  |
-| PyTorch          | 2.14.1+cu126                             |
-| torchvision      | 0.29.1+cu126                             |
-| CUDA runtime     | 12.6                                     |
-| cuDNN            | 9.10.2                                   |
-| PyTorch Ignite   | 0.5.5                                    |
-| flame            | 0.2.0 (commit `4ecafa8`)                 |
-| tensorboard      | 2.21.0                                   |
-
 ## Running experiments
 
 All experiments are defined by flame YAML configs in `configs/`.
@@ -85,6 +66,20 @@ flame run configs/train.yml
 ```
 
 Monitor training with TensorBoard:
+
+```bash
+tensorboard --logdir logs/
+```
+
+## Downloading checkpoints and logs
+
+Download checkpoints and TensorBoard logs from Google Drive:
+
+```bash
+bash scripts/artifacts/download.sh
+```
+
+After downloading, inspect the runs with TensorBoard:
 
 ```bash
 tensorboard --logdir logs/
